@@ -24,3 +24,13 @@
 - **Ворота одной командой:** `node "$env:USERPROFILE\.dsh\skills\ub-mode\ub-gate.mjs"` → `VERDICT PASS|FAIL` (typecheck + тесты + гигиена индекса), код возврата 0 = чисто.
 - **Тесты в песочнице — только `npm run test:c`** (`--pool=threads` + stub). Обычный `npm test` падает: `Timeout terminating forks worker` (пайпы запрещены). Гейт сам выбирает `test:c`.
 - «Готово» без exit code в отчёте — не готово.
+
+## 10. СКИЛЛЫ — КАНОН ФРОНТМАТТЕРА (Обновление 2026-11-20)
+
+Локальные скиллы: `C:\Users\user\.dsh\skills\<name>\SKILL.md`, провайдер `dsh-skill-filesystem`.
+
+- Ключи: `name`, `description`, `whenToUse`, `disable-model-invocation`, `user-invocable`, `metadata`.
+- Строки с `: ` внутри — **в кавычках**, иначе YAML ломается и скилл молча выпадает из каталога.
+- camelCase (`disableModelInvocation`, `userInvocable`) — старый формат, не работает.
+- Правка фронтматтера подхватывается watcher'ом без перезапуска; проверка — каталог в начале сессии или `skill <name>`.
+- Массовая починка: `node scripts/fix-skill-frontmatter.mjs [--dry]`.
