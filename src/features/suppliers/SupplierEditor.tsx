@@ -4,8 +4,16 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import type { Supplier } from "@/db/types";
-import { SUPPLIER_PALETTE, isSupplierNameTaken } from "@/domain/suppliers";
-import { cn } from "@/lib/utils";
+
+import { ColorSwatches } from "./ColorSwatches";
+import { isRenamed, nameProblem } from "./supplier-editor-logic";
+import {
+  EDITOR_TEXT,
+  editorDescription,
+  editorTitle,
+  renameNote,
+  saveLabel,
+} from "./supplier-editor-text";
 
 export interface SupplierEditorProps {
   open: boolean;
@@ -26,6 +34,9 @@ export interface SupplierEditorProps {
  *
  * Имя при правке меняет и написание у связанных товаров (это делает
  * `putSupplier`), поэтому прямо в окне предупреждаем, что связи переедут.
+ *
+ * Что считать занятым именем и когда предупреждать о переносе связей —
+ * в `supplier-editor-logic`, у этих правил есть тесты.
  */
 export function SupplierEditor({
   open,
@@ -52,17 +63,14 @@ export function SupplierEditor({
   }, [open, supplier, suggestedColor]);
 
   const trimmed = name.trim();
-  const problem = useMemo(() => {
-    if (!trimmed) return "Введите название поставщика";
-    if (isSupplierNameTaken(directory, trimmed, supplier?.id)) {
-      return "Такой поставщик уже есть в справочнике";
-    }
-    return null;
-  }, [directory, supplier?.id, trimmed]);
-
-  const renamed = Boolean(
-    supplier && trimmed && trimmed.toLowerCase() !== supplier.name.toLowerCase(),
+  const problem = useMemo(
+    () => nameProblem(directory, trimmed, supplier?.id),
+    [directory, supplier?.id, trimmed],
   );
+  // Ошибку показываем не сразу, а после первой попытки сохранить: иначе окно
+  // ругается на пустое поле, которое человек ещё не успел заполнить.
+  const problemText = touched ? problem : null;
+  const renamed = isRenamed(supplier, trimmed);
 
   async function submit() {
     setTouched(true);
@@ -80,12 +88,8 @@ export function SupplierEditor({
     <Dialog
       open={open}
       onClose={() => (busy ? undefined : onClose())}
-      title={editing ? "Поставщик" : "Новый поставщик"}
-      description={
-        editing
-          ? "Название и цвет. Связи с товарами сохранятся."
-          : "Появится в списке поставщиков и в фильтрах."
-      }
+      title={editorTitle(editing)}
+      description={editorDescription(editing)}
     >
       <form
         className="space-y-3"
@@ -94,49 +98,30 @@ export function SupplierEditor({
           void submit();
         }}
       >
-        <Field label="Название">
+        <Field label={EDITOR_TEXT.nameLabel}>
           <Input
             value={name}
             autoFocus
             onChange={(event) => setName(event.target.value)}
-            placeholder="Например, Лотос"
-            aria-invalid={touched && problem ? true : undefined}
+            placeholder={EDITOR_TEXT.namePlaceholder}
+            aria-invalid={problemText ? true : undefined}
           />
         </Field>
 
-        {touched && problem ? (
+        {problemText ? (
           <p role="alert" className="text-sm text-destructive">
-            {problem}
+            {problemText}
           </p>
         ) : null}
 
         <div className="space-y-1.5">
-          <span className="block text-sm font-medium">Цвет</span>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Цвет поставщика">
-            {SUPPLIER_PALETTE.map((option) => {
-              const selected = option.toLowerCase() === color.toLowerCase();
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setColor(option)}
-                  aria-label={`Цвет ${option}`}
-                  aria-pressed={selected}
-                  style={{ backgroundColor: option }}
-                  className={cn(
-                    "size-8 rounded-full ring-offset-2 ring-offset-card transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    selected ? "ring-2 ring-foreground" : "hover:scale-105",
-                  )}
-                />
-              );
-            })}
-          </div>
+          <span className="block text-sm font-medium">{EDITOR_TEXT.colorLabel}</span>
+          <ColorSwatches color={color} onChange={setColor} />
         </div>
 
         {renamed && supplier ? (
           <p className="rounded-lg border border-border bg-secondary/40 px-3 py-2.5 text-xs text-muted-foreground">
-            Все товары, привязанные к «{supplier.name}», станут «{trimmed}». Прежнее название
-            останется в синонимах — старые накладные продолжат его находить.
+            {renameNote(supplier.name, trimmed)}
           </p>
         ) : null}
 
@@ -148,10 +133,10 @@ export function SupplierEditor({
             onClick={onClose}
             disabled={busy}
           >
-            Отмена
+            {EDITOR_TEXT.cancel}
           </Button>
-          <Button type="submit" className="flex-1" disabled={Boolean(problem) || busy}>
-            {busy ? "Сохраняем…" : editing ? "Сохранить" : "Добавить"}
+          <Button type="submit" className="flex-1" disabled={problem !== null || busy}>
+            {saveLabel(busy, editing)}
           </Button>
         </div>
       </form>
