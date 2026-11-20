@@ -16,3 +16,11 @@
 - **Замена текста в 1–2 файлах** — скрипт `fs.readFileSync` + `replace` + `writeFileSync`, **перед записью бэкап `.bak`**. В чат: файл, число замен, до/после по одной строке.
 - **Файл реально нужен целиком** (новый файл, сложная логика) — сначала спросить Мишу, оправдано ли чтение, и показать размер: `node scripts/find.mjs x --lines --files <файл>`.
 - **Проверка после правок:** `npx tsc --noEmit` → exit 0. Для сборки — ровно команда CI (`npm run build`), т.к. `--noEmit` пропускает то, что ловит `tsc -b`.
+
+## 9. UB-MODE (Обновление 2026-11-20)
+
+Полный `ub-mode` — скилл `C:\Users\user\.dsh\skills\ub-mode` (DoD с exit code, TDD, RCA, малые шаги, чистый код, бюджет контекста).
+
+- **Ворота одной командой:** `node "$env:USERPROFILE\.dsh\skills\ub-mode\ub-gate.mjs"` → `VERDICT PASS|FAIL` (typecheck + тесты + гигиена индекса), код возврата 0 = чисто.
+- **Тесты в песочнице — только `npm run test:c`** (`--pool=threads` + stub). Обычный `npm test` падает: `Timeout terminating forks worker` (пайпы запрещены). Гейт сам выбирает `test:c`.
+- «Готово» без exit code в отчёте — не готово.
