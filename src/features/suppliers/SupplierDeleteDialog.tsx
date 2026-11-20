@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
-import { TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Select } from "@/components/ui/input";
 import type { Supplier } from "@/db/types";
-import { plural } from "@/lib/utils";
+
+import { OrphanConfirm, OrphanWarning, TransferPicker } from "./DeleteDialogParts";
+import { canDelete, deleteMode, transferTarget } from "./delete-dialog-logic";
+import {
+  deleteDescription,
+  deleteTitle,
+  primaryLabel,
+  primaryVariant,
+  secondaryLabel,
+} from "./delete-dialog-text";
 
 export interface SupplierDeleteDialogProps {
   open: boolean;
@@ -35,6 +42,11 @@ export interface SupplierDeleteDialogProps {
  *   3) товары есть, но поставщик в справочнике один — переносить некуда.
  *      Честно предупреждаем, что позиции останутся без поставщика, и
  *      предлагаем вместо этого архивацию: она без потерь.
+ *
+ * Что из этого следует для `onConfirm` и для доступности кнопки, решают
+ * `deleteMode` / `transferTarget` / `canDelete` — у них есть тесты, потому
+ * что проверять это глазами в окне дорого: неверный выбор теряет связи
+ * у всех товаров сразу.
  */
 export function SupplierDeleteDialog({
   open,
@@ -58,110 +70,62 @@ export function SupplierDeleteDialog({
 
   if (!supplier) return null;
 
-  const orphans = count > 0 && targets.length === 0;
-  const canSubmit = count === 0 || orphans ? confirmedEmpty || count === 0 : Boolean(targetId);
+  const mode = deleteMode(count, targets.length);
+  const allowed = canDelete(mode, confirmedEmpty, Boolean(targetId));
 
-  async function submit() {
+  /** Общий каркас для обеих кнопок: занятость, действие, закрытие окна. */
+  async function run(action: () => Promise<void>) {
     setBusy(true);
     try {
-      await onConfirm(count > 0 && targets.length > 0 ? targetId : null);
+      await action();
       onClose();
     } finally {
       setBusy(false);
     }
   }
 
-  async function archiveInstead() {
-    setBusy(true);
-    try {
-      await onArchive();
-      onClose();
-    } finally {
-      setBusy(false);
-    }
-  }
+  const submit = () => run(() => onConfirm(transferTarget(mode, targetId)));
+  const archive = () => run(onArchive);
 
   return (
     <Dialog
       open={open}
       onClose={() => (busy ? undefined : onClose())}
-      title={`Удалить поставщика «${supplier.name}»?`}
-      description={
-        count === 0
-          ? "Товаров у него нет — удаление ничего не затронет."
-          : `У него ${count} ${plural(count, "товар", "товара", "товаров")}. Их нужно куда-то деть.`
-      }
+      title={deleteTitle(supplier.name)}
+      description={deleteDescription(count)}
     >
       <div className="space-y-3">
-        {orphans ? (
-          <div
-            role="alert"
-            className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900"
-          >
-            <p className="flex items-start gap-2">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-              <span>
-                Переносить товары некуда — других поставщиков в справочнике нет. Если удалить,
-                все <strong>{count}</strong> {plural(count, "позиция", "позиции", "позиций")}{" "}
-                останутся <strong>без поставщика</strong>: пропадут из вкладок и фильтров по
-                поставщику, хотя история сохранится.
-              </span>
-            </p>
-            <p className="pl-6 text-xs">
-              Без потерь — «Архивировать»: запись просто уйдёт из списков, связи останутся.
-            </p>
-          </div>
+        {mode === "orphan" ? <OrphanWarning count={count} /> : null}
+
+        {mode === "transfer" ? (
+          <TransferPicker
+            count={count}
+            targets={targets}
+            targetId={targetId}
+            onChange={setTargetId}
+          />
         ) : null}
 
-        {count > 0 && targets.length > 0 ? (
-          <label className="block space-y-1.5">
-            <span className="block text-sm font-medium">Кому перенести товары</span>
-            <Select
-              value={targetId}
-              onChange={(event) => setTargetId(event.target.value)}
-              aria-label="Кому перенести товары"
-            >
-              {targets.map((target) => (
-                <option key={target.id} value={target.id}>
-                  {target.name}
-                </option>
-              ))}
-            </Select>
-            <span className="block text-xs text-muted-foreground">
-              Переедут все {count} {plural(count, "позиция", "позиции", "позиций")} — включая
-              проданные и списанные, чтобы отчёты не потеряли историю.
-            </span>
-          </label>
-        ) : null}
-
-        {orphans ? (
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={confirmedEmpty}
-              onChange={(event) => setConfirmedEmpty(event.target.checked)}
-              className="mt-0.5 size-4 shrink-0"
-            />
-            <span>Да, удалить: товары станут БЕЗ ПОСТАВЩИКА</span>
-          </label>
+        {mode === "orphan" ? (
+          <OrphanConfirm checked={confirmedEmpty} onChange={setConfirmedEmpty} />
         ) : null}
 
         <div className="flex gap-2 pt-1">
           <Button
             variant="outline"
             className="flex-1"
-            onClick={() => void (orphans ? archiveInstead() : onClose())}
+            onClick={() => void (mode === "orphan" ? archive() : onClose())}
             disabled={busy}
           >
-            {orphans ? "Архивировать вместо" : "Отмена"}
+            {secondaryLabel(mode)}
           </Button>
           <Button
-            variant={orphans ? "danger" : "default"}
+            variant={primaryVariant(mode)}
             className="flex-1"
             onClick={() => void submit()}
-            disabled={!canSubmit || busy}
+            disabled={!allowed || busy}
           >
-            {busy ? "Удаляем…" : "Удалить"}
+            {primaryLabel(busy)}
           </Button>
         </div>
       </div>
