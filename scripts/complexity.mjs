@@ -111,7 +111,26 @@ function findBody(text, from) {
   const close = matchBrace(text, i);
   if (close === -1) return null;
   let j = close + 1;
-  while (j < text.length && /\s/.test(text[j])) j += 1;
+  // After the annotation block there may be a return-type suffix
+  // (`| null`, `[]`, `Promise<...>`) before the real body `{`.
+  while (j < text.length) {
+    while (j < text.length && /\s/.test(text[j])) j += 1;
+    if (text[j] === '|') {
+      j += 1;
+      while (j < text.length && text[j] !== '{' && text[j] !== ';') j += 1;
+      continue;
+    }
+    if (text[j] === '[' && text[j + 1] === ']') { j += 2; continue; }
+    if (text[j] === '<') {
+      let d = 0;
+      for (; j < text.length; j += 1) {
+        if (text[j] === '<') d += 1;
+        else if (text[j] === '>') { d -= 1; if (d === 0) { j += 1; break; } }
+      }
+      continue;
+    }
+    break;
+  }
   if (text[j] === '{') {
     const close2 = matchBrace(text, j);
     if (close2 !== -1) return { start: j, end: close2 };

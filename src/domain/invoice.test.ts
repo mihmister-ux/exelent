@@ -79,6 +79,35 @@ describe("parseInvoiceDate", () => {
   it("отсекает несуществующие дни", () => {
     expect(parseInvoiceDate("31.02.2027").iso).toBeNull();
   });
+
+  // Characterization: pin the branches before extracting helpers. These tests
+  // describe CURRENT behavior so the refactor can prove it did not change.
+  it("читает дату-сериал Excel (эпоха 1899-12-30)", () => {
+    expect(parseInvoiceDate(45658).iso).toBe("2025-01-01");
+    // 20000 не проходит фильтр `> 20000` и падает в строковую ветку → raw.
+    expect(parseInvoiceDate(20000).raw).toBe("20000");
+  });
+
+  it("читает написанную дату 1С и не принимает несуществующий месяц", () => {
+    expect(parseInvoiceDate("13 июля 2026 г.").iso).toBe("2026-07-13");
+    expect(parseInvoiceDate("31 февраля 2026").raw).toBe("31 февраля 2026");
+  });
+
+  it("двузначный год: >=70 — прошлое, <70 — текущий век", () => {
+    expect(parseInvoiceDate("01.02.70").iso).toBe("1970-02-01");
+    expect(parseInvoiceDate("01.02.69").iso).toBe("2069-02-01");
+  });
+
+  it("пустые значения и битый Date возвращают пустой результат", () => {
+    expect(parseInvoiceDate(null)).toEqual({ iso: null, raw: null });
+    expect(parseInvoiceDate(undefined)).toEqual({ iso: null, raw: null });
+    expect(parseInvoiceDate("")).toEqual({ iso: null, raw: null });
+    expect(parseInvoiceDate(new Date("bad")).raw).toBe("Invalid Date");
+  });
+
+  it("разные разделители в одной записи — мусор", () => {
+    expect(parseInvoiceDate("01/02-27")).toEqual({ iso: null, raw: "01/02-27" });
+  });
 });
 
 describe("parseInvoiceSheet", () => {

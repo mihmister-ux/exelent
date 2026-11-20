@@ -308,91 +308,73 @@ const RU_MONTHS = [
  * «01.02.27», «2027-02-01» или «13 июля 2026 г.». Битая строка
  * («18.09..29») возвращается как raw.
  */
+/** Дата, записанная словами: «13 июля 2026 г.» (печать 1С). */
+function parseWrittenDate(text: string): ParsedDate | null {
+  const m = /(\d{1,2})\s+([а-яё]+)\s+(\d{4})/i.exec(text.replace(/ё/gi, "е"));
+  if (!m) return null;
+  const month = RU_MONTHS.indexOf(m[2].toLowerCase());
+  if (month === -1) return null;
+  const date = new Date(Number(m[3]), month, Number(m[1]));
+  if (date.getDate() !== Number(m[1])) return null;
+  return { iso: toISODate(date), raw: null };
+}
+
+/** ISO «2027-02-01»: год-месяц-день, никакого автоисправления. */
+function parseIsoDate(text: string): ParsedDate | null {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/.exec(text);
+  if (!m) return null;
+  return checkedDate(Number(m[1]), Number(m[2]), Number(m[3]), false, text);
+}
+
+/** Порядок дня и месяца определяем ЗНАЧЕНИЯМИ: 17 не может быть месяцем. */
+function resolveDayMonth(a: number, b: number, sep: string): { day: number; month: number; ambiguous: boolean } | null {
+  if (a > 12 && b <= 12) return { day: a, month: b, ambiguous: false };
+  if (b > 12 && a <= 12) return { day: b, month: a, ambiguous: false };
+  // Месяца в записи нет вовсе.
+  if (a > 12 && b > 12) return null;
+  // Обе группы ≤ 12: читаем по-русски; «/» выдаёт англоязычную выгрузку.
+  return { day: a, month: b, ambiguous: sep === "/" && a !== b };
+}
+
+/** Без автоисправления: несуществующий день (>28 и т.п.) — мусор. */
+function checkedDate(year: number, month: number, day: number, ambiguous: boolean, text: string): ParsedDate {
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return { iso: null, raw: text };
+  }
+  // Ключ ambiguous только когда true: иначе строгие сравнения объектов ломались бы.
+  return ambiguous
+    ? { iso: toISODate(date), raw: null, ambiguous: true }
+    : { iso: toISODate(date), raw: null };
+}
+
+/** День/месяц с ОДНИМ разделителем: «17.11.27», «11/17/27», «01.02.2027». */
+function parseNumericDate(text: string): ParsedDate | null {
+  // Обратная ссылка \2 требует один и тот же разделитель: «18.09..29» и
+  // «01/02-27» — не дата, а мусор, и должны вернуться как raw.
+  const m = /^(\d{1,2})([./])(\d{1,2})\2(\d{4}|\d{2})(?!\d)/.exec(text);
+  if (!m) return null;
+
+  const dm = resolveDayMonth(Number(m[1]), Number(m[3]), m[2]);
+  if (!dm) return { iso: null, raw: text };
+
+  const yearRaw = Number(m[4]);
+  const year = yearRaw < 100 ? (yearRaw >= 70 ? 1900 + yearRaw : 2000 + yearRaw) : yearRaw;
+  return checkedDate(year, dm.month, dm.day, dm.ambiguous, text);
+}
+
 export function parseInvoiceDate(value: unknown): ParsedDate {
   if (value === null || value === undefined || value === "") return { iso: null, raw: null };
-
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
     return { iso: toISODate(value), raw: null };
   }
-
   if (typeof value === "number" && Number.isFinite(value) && value > 20000 && value < 80000) {
     // Сериал Excel: эпоха 1899-12-30 (учтён високосный 1900).
     const date = new Date(Date.UTC(1899, 11, 30) + Math.floor(value) * 86_400_000);
     return { iso: date.toISOString().slice(0, 10), raw: null };
   }
-
   const text = String(value).trim();
-
-  // «13 июля 2026 г.» — так печатает дату 1С в счёте на оплату. Без этой ветки
-  // дата документа оставалась пустой, и журнал не знал, когда пришёл товар.
-  const written = /(\d{1,2})\s+([а-яё]+)\s+(\d{4})/i.exec(text.replace(/ё/gi, "е"));
-  if (written) {
-    const month = RU_MONTHS.indexOf(written[2].toLowerCase());
-    if (month !== -1) {
-      const date = new Date(Number(written[3]), month, Number(written[1]));
-      if (date.getDate() === Number(written[1])) return { iso: toISODate(date), raw: null };
-    }
-  }
-
-  // ISO = год-месяц-день, остальное — день/месяц в каком-то порядке. Порядок
-  // определяем ЗНАЧЕНИЯМИ, а не разделителем: «11/17/27» и «17.11.27» — одна
-  // и та же дата, потому что 17 месяцем быть не может. Разделитель остаётся
-  // лишь подсказкой, когда обе группы ≤ 12 и по числам выбрать нельзя.
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/.exec(text);
-  if (iso) {
-    const year = Number(iso[1]);
-    const month = Number(iso[2]);
-    const day = Number(iso[3]);
-    const date = new Date(year, month - 1, day);
-    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
-      return { iso: null, raw: text };
-    }
-    return { iso: toISODate(date), raw: null };
-  }
-
-  // Обратная ссылка \2 требует ОДИН и тот же разделитель: «18.09..29» и
-  // «01/02-27» — не дата, а мусор, и должны вернуться как raw.
-  const short = /^(\d{1,2})([./])(\d{1,2})\2(\d{4}|\d{2})(?!\d)/.exec(text);
-  if (!short) return { iso: null, raw: text };
-
-  const a = Number(short[1]);
-  const b = Number(short[3]);
-  const sep = short[2];
-  let day: number;
-  let month: number;
-  let ambiguous = false;
-  if (a > 12 && b <= 12) {
-    // 17 может быть только днём: «17/11/27» — 17 ноября.
-    day = a;
-    month = b;
-  } else if (b > 12 && a <= 12) {
-    // 17 во второй группе: «11/17/27» — 17 ноября, а не «17-й месяц».
-    month = a;
-    day = b;
-  } else if (a > 12 && b > 12) {
-    // Месяца в такой записи нет вовсе.
-    return { iso: null, raw: text };
-  } else {
-    // Обе группы ≤ 12: числа не различают день и месяц, читаем по-русски
-    // (день.месяц). Но «/» выдаёт выгрузку из англоязычной системы, где
-    // порядок обратный, — помечаем сомнение, не отказываясь от даты.
-    day = a;
-    month = b;
-    if (sep === "/" && a !== b) ambiguous = true;
-  }
-
-  const yearRaw = Number(short[4]);
-  const year = yearRaw < 100 ? (yearRaw >= 70 ? 1900 + yearRaw : 2000 + yearRaw) : yearRaw;
-
-  const date = new Date(year, month - 1, day);
-  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
-    return { iso: null, raw: text };
-  }
-  // Ключ ambiguous только когда он true: иначе у каждой даты появлялось бы
-  // лишнее поле, и строгие сравнения объектов в тестах ломались бы.
-  return ambiguous
-    ? { iso: toISODate(date), raw: null, ambiguous: true }
-    : { iso: toISODate(date), raw: null };
+  return parseWrittenDate(text) ?? parseIsoDate(text) ?? parseNumericDate(text) ?? { iso: null, raw: text };
 }
 
 function cellText(row: unknown[], index: number | undefined): string {
