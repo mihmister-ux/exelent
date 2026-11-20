@@ -26,6 +26,9 @@ export type InvoiceColumn =
   | "expiry"
   | "supplier";
 
+/** Индексы распознанных колонок; `undefined` — колонки в шапке не было. */
+type InvoiceColumns = Partial<Record<InvoiceColumn, number>>;
+
 export interface InvoiceRow {
   /** Номер строки в исходном листе (1-based) — показывает человеку, откуда взялось. */
   sourceRow: number;
@@ -414,6 +417,9 @@ const DOCUMENT_TITLE = /(?:счет|счёт|накладная|invoice)\s*(?:н
  */
 const BASIS_LINE = /^\s*основани[ея]/i;
 
+/** «от» + цифра: единственный признак, что рядом стоит именно дата документа. */
+const ANY_DATE = /от\s*\d/i;
+
 /**
  * Из «Накладная № 451 от 12.11.2026» или «Счет на оплату № 640 от 13 июля 2026 г.»
  * достаём дату поступления.
@@ -433,73 +439,84 @@ const BASIS_LINE = /^\s*основани[ея]/i;
  * 28-й. Прежний проход шёл СНИЗУ вверх и цеплял договор, записывая в журнал
  * 2023 год вместо 2026-го — дата поступления товара была неверной.
  */
-export function findDocumentDate(sheet: SheetGrid, headerIndex: number): string | null {
-  const ANY_DATE = /от\s*\d/i;
+/** Окно поиска заголовка над таблицей товаров: реквизиты банка бывают длинными. */
+const HEADER_WINDOW = 30;
 
-  const textAt = (index: number): string =>
-    sheet.rows[index]
-      .filter((value) => value !== null && value !== undefined)
-      .map((value) => (value instanceof Date ? toISODate(value) : String(value)))
-      .join(" ");
+/** Склеивает непустые ячейки строки в текст; Date приводится к ISO. */
+function rowText(sheet: SheetGrid, index: number): string {
+  return sheet.rows[index]
+    .filter((value) => value !== null && value !== undefined)
+    .map((value) => (value instanceof Date ? toISODate(value) : String(value)))
+    .join(" ");
+}
 
-  const dateIn = (text: string): string | null => {
-    // День и месяц бывают однозначными («от 3.2.2026»), год — двузначным
-    // («26.10.26»), а 1С печатает «13 июля 2026 г.» словами.
-    const found =
-      /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text)?.[0] ??
-      /(\d{1,2})[.](\d{1,2})[.](\d{4})/.exec(text)?.[0] ??
-      /(\d{1,2})\s+[а-яё]+\s+(\d{4})/i.exec(text)?.[0] ??
-      /(\d{1,2})[.](\d{1,2})[.](\d{2})(?!\d)/.exec(text)?.[0] ??
-      "";
-    const parsed = parseInvoiceDate(found);
-    return parsed.iso;
-  };
+/**
+ * Первая дата в тексте — в порядке точности форматов.
+ * День и месяц бывают однозначными («от 3.2.2026»), год — двузначным
+ * («26.10.26»), а 1С печатает «13 июля 2026 г.» словами.
+ */
+function firstDateIn(text: string): string | null {
+  const found =
+    /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text)?.[0] ??
+    /(\d{1,2})[.](\d{1,2})[.](\d{4})/.exec(text)?.[0] ??
+    /(\d{1,2})\s+[а-яё]+\s+(\d{4})/i.exec(text)?.[0] ??
+    /(\d{1,2})[.](\d{1,2})[.](\d{2})(?!\d)/.exec(text)?.[0] ??
+    "";
+  return parseInvoiceDate(found).iso;
+}
 
-  /**
-   * Дата из заголовка документа: «Счет на оплату № 640 от 13 июля 2026 г.».
-   *
-   * Требуем, чтобы «от» + дата шли ПОСЛЕ названия документа, а не до него:
-   * иначе строка вида «Договор от 09.11.2023 на оплату…» снова протащила бы
-   * дату договора, хотя слово «оплату» в ней есть.
-   */
-  const dateFromTitle = (text: string): string | null => {
-    const title = DOCUMENT_TITLE.exec(text);
-    if (!title) return null;
-    const after = text.slice(title.index + title[0].length);
-    if (!ANY_DATE.test(after)) return null;
-    return dateIn(after);
-  };
+/**
+ * Дата из заголовка документа: «Счет на оплату № 640 от 13 июля 2026 г.».
+ *
+ * Требуем, чтобы «от» + дата шли ПОСЛЕ названия документа, а не до него:
+ * иначе строка вида «Договор от 09.11.2023 на оплату…» снова протащила бы
+ * дату договора, хотя слово «оплату» в ней есть.
+ */
+function dateFromTitle(text: string): string | null {
+  const title = DOCUMENT_TITLE.exec(text);
+  if (!title) return null;
+  const after = text.slice(title.index + title[0].length);
+  if (!ANY_DATE.test(after)) return null;
+  return firstDateIn(after);
+}
 
-  // Заголовок документа живёт в верхней части документа, над таблицей товаров.
-  // Шапка длиннее 12 строк бывает (реквизиты банка, поставщик, покупатель,
-  // основание), поэтому окно берём с запасом — но строго ВЫШЕ заголовка таблицы,
-  // чтобы не поймать дату в товарах.
-  const top = Math.max(0, headerIndex - 30);
-  const candidates: number[] = [];
-  for (let index = top; index < headerIndex; index += 1) candidates.push(index);
+/** Запасной источник — строка «Основание: … от …». */
+function dateFromBasis(text: string): string | null {
+  if (!BASIS_LINE.test(text)) return null;
+  return firstDateIn(text.slice(text.search(ANY_DATE)));
+}
 
-  // 1. Заголовок документа. Идём сверху вниз: первый заголовок в файле — он и есть.
+/** Последняя надежда: любая дата в шапке рядом с «от». */
+function dateNearOt(text: string): string | null {
+  return ANY_DATE.test(text) ? firstDateIn(text) : null;
+}
+
+/** Номера строк над таблицей товаров — от верхней границы вниз. */
+function headerCandidates(headerIndex: number): number[] {
+  const from = Math.max(0, headerIndex - HEADER_WINDOW);
+  return Array.from({ length: Math.max(0, headerIndex - from) }, (_, k) => from + k);
+}
+
+/** Первая строка из окна, где правило `pick` вернуло дату. */
+function firstDateInRows(
+  sheet: SheetGrid,
+  candidates: number[],
+  pick: (text: string) => string | null,
+): string | null {
   for (const index of candidates) {
-    const iso = dateFromTitle(textAt(index));
-    if (iso) return iso;
-  }
-
-  // 2. Запасной источник — «Основание: … от …».
-  for (const index of candidates) {
-    const text = textAt(index);
-    if (!BASIS_LINE.test(text)) continue;
-    const iso = dateIn(text.slice(text.search(/от\s*\d/i)));
-    if (iso) return iso;
-  }
-
-  // 3. Последняя надежда: любая дата в шапке рядом с «от».
-  for (const index of candidates) {
-    const text = textAt(index);
-    if (!ANY_DATE.test(text)) continue;
-    const iso = dateIn(text);
+    const iso = pick(rowText(sheet, index));
     if (iso) return iso;
   }
   return null;
+}
+
+export function findDocumentDate(sheet: SheetGrid, headerIndex: number): string | null {
+  const candidates = headerCandidates(headerIndex);
+  return (
+    firstDateInRows(sheet, candidates, dateFromTitle) ??
+    firstDateInRows(sheet, candidates, dateFromBasis) ??
+    firstDateInRows(sheet, candidates, dateNearOt)
+  );
 }
 
 /**
@@ -685,16 +702,27 @@ function goodsAhead(
 }
 
 /**
- * Разбирает один лист. Возвращает null, если таблицы товаров на нём нет.
- *
- * `inherited` — колонки и поставщик с предыдущего листа/страницы: вторая
- * страница PDF и следующий лист книги часто идут без заголовка, и без
- * наследования эти позиции молча терялись.
+ * Колонки, поставщик и точка старта разбора, выведенные из шапки листа или
+ * из наследования с предыдущего листа/страницы.
  */
-export function parseInvoiceSheet(
+interface SheetContext {
+  headerIndex: number;
+  columns: InvoiceColumns;
+  supplier: string;
+  continuation: boolean;
+  /** На листе есть собственная шапка: только по ней ищем дату документа. */
+  hasHeader: boolean;
+}
+
+/**
+ * Контекст листа: своя шапка, а если её нет — унаследованные колонки. null —
+ * таблицы товаров на листе нет. Без наследования вторая страница PDF и
+ * следующий лист книги молча терялись.
+ */
+function resolveSheetContext(
   sheet: SheetGrid,
-  inherited?: { columns: Partial<Record<InvoiceColumn, number>>; supplier: string },
-): InvoiceParseResult | null {
+  inherited?: { columns: InvoiceColumns; supplier: string },
+): SheetContext | null {
   const header = findHeader(sheet);
   const continuation = header === null && inherited !== undefined;
   if (!header && !inherited) return null;
@@ -703,132 +731,312 @@ export function parseInvoiceSheet(
   const columns = header ? header.columns : inherited!.columns;
   const headerSupplier = header ? findSupplierInHeader(sheet, header.rowIndex) : "";
   const supplier = headerSupplier || supplierFromSheet(sheet.name) || (inherited?.supplier ?? "");
+  return { headerIndex, columns, supplier, continuation, hasHeader: header !== null };
+}
+
+/**
+ * Что делать со строкой листа: взять позицию, показать пропуск или оборвать
+ * разбор. Номер строки, на которой разбор оборван, в skipped не попадает, а
+ * строка без наименования — попадает и при этом может оборвать разбор.
+ */
+interface RowDecision {
+  row: InvoiceRow | null;
+  /** Показать номер строки в skipped. */
+  skip: boolean;
+  /** Оборвать разбор после этой строки. */
+  stop: boolean;
+  /**
+   * В строке нашлось наименование. «Видели данные» — про имя, а не про
+   * добавленную позицию: строка с нечитаемым количеством в skipped тоже
+   * включает защиту от обрыва на ложном маркере ниже.
+   */
+  sawName: boolean;
+}
+
+function skipRow(stop = false): RowDecision {
+  return { row: null, skip: true, stop, sawName: false };
+}
+
+/** Оборвать разбор, не показывая строку в skipped. */
+function stopRow(): RowDecision {
+  return { row: null, skip: false, stop: true, sawName: false };
+}
+
+/**
+ * Строка с наименованием, но негодным количеством: показать человеку в
+ * skipped, разбор не обрывать.
+ */
+function skipBadQuantity(): RowDecision {
+  return { row: null, skip: true, stop: false, sawName: true };
+}
+
+/** Ниже товара нет — разбор можно оборвать. */
+function stopsHere(
+  sheet: SheetGrid,
+  index: number,
+  columns: InvoiceColumns,
+  sawData: boolean,
+): boolean {
+  return sawData && !goodsAhead(sheet, index + 1, columns);
+}
+
+/**
+ * Оборвать ли разбор на «пустой» строке — только если ниже товара
+ * действительно нет: одно ложное срабатывание маркера не должно уносить
+ * весь остаток накладной.
+ */
+function stopsUnlessGoodsAhead(
+  sheet: SheetGrid,
+  index: number,
+  columns: InvoiceColumns,
+  sawData: boolean,
+): RowDecision {
+  return stopsHere(sheet, index, columns, sawData) ? stopRow() : skipRow();
+}
+
+/**
+ * Пустая строка, итог, реквизиты или нумерация колонок — не товар. null —
+ * строку надо разбирать как товар.
+ */
+function skipNonProductRow(
+  sheet: SheetGrid,
+  index: number,
+  columns: InvoiceColumns,
+  sawData: boolean,
+): RowDecision | null {
+  const row = sheet.rows[index];
+  if (isBlank(row)) return stopsUnlessGoodsAhead(sheet, index, columns, sawData);
+  if (isFooter(row) || looksLikeRequisitionRow(row)) {
+    return stopsUnlessGoodsAhead(sheet, index, columns, sawData);
+  }
+  if (isColumnNumberingRow(row, columns)) return skipRow();
+  return null;
+}
+
+/** Решение по одной строке: структура → наименование → разбор ячеек. */
+function readRowDecision(
+  sheet: SheetGrid,
+  index: number,
+  context: SheetContext,
+  sawData: boolean,
+): RowDecision {
+  const nonProduct = skipNonProductRow(sheet, index, context.columns, sawData);
+  if (nonProduct) return nonProduct;
+
+  const row = sheet.rows[index];
+  const name = resolveName(row, context.columns);
+  // Без наименования позиции не существует: это либо продолжение
+  // объединённой ячейки, либо служебная строка. В журнал не берём, но номер
+  // строки показываем — даже если на ней разбор обрывается.
+  if (!name) return skipRow(stopsHere(sheet, index, context.columns, sawData));
+
+  return buildRowDecision(row, index + 1, sheet.name, context.columns, name, context.supplier);
+}
+
+/** Позиции и номера пропущенных строк — один проход по сетке. */
+function collectRows(
+  sheet: SheetGrid,
+  context: SheetContext,
+): { rows: InvoiceRow[]; skipped: number[] } {
   const rows: InvoiceRow[] = [];
   const skipped: number[] = [];
   let sawData = false;
 
-  for (let index = headerIndex + 1; index < sheet.rows.length; index += 1) {
-    const row = sheet.rows[index];
-    const sourceRow = index + 1;
-
-    if (isBlank(row)) {
-      // Пустая строка — не всегда конец таблицы: в выгрузках она разделяет
-      // группы товаров. Обрываем разбор, только если ниже товара нет.
-      if (sawData && !goodsAhead(sheet, index + 1, columns)) break;
-      skipped.push(sourceRow);
+  for (let index = context.headerIndex + 1; index < sheet.rows.length; index += 1) {
+    const decision = readRowDecision(sheet, index, context, sawData);
+    if (decision.sawName) sawData = true;
+    if (decision.row) {
+      rows.push(decision.row);
       continue;
     }
-    if (isFooter(row) || looksLikeRequisitionRow(row)) {
-      // Обрываем разбор только если ниже товара действительно нет: одно
-      // ложное срабатывание маркера не должно уносить весь остаток накладной.
-      if (sawData && !goodsAhead(sheet, index + 1, columns)) break;
-      skipped.push(sourceRow);
-      continue;
-    }
-
-    if (isColumnNumberingRow(row, columns)) {
-      // Строка «1 2 3 4 5 6 7 8» под заголовком счёта — не товары.
-      skipped.push(sourceRow);
-      continue;
-    }
-
-    const name = resolveName(row, columns);
-    if (!name) {
-      // Без наименования позиции не существует: это либо продолжение
-      // объединённой ячейки, либо служебная строка. В журнал не берём.
-      skipped.push(sourceRow);
-      if (sawData && !goodsAhead(sheet, index + 1, columns)) break;
-      continue;
-    }
-
-    sawData = true;
-    const expiryCell = columns.expiry === undefined ? null : row[columns.expiry];
-    const date = parseInvoiceDate(expiryCell);
-    const number = parseNumber(cellText(row, columns.number));
-    const rawQuantityCell = cellText(row, columns.quantity);
-    // При сдвиге колонок название может оказаться в ячейке количества
-    // (resolveName уже нашёл его там). Это не «нечитаемое количество», а
-    // пустая ячейка: не выбрасываем строку и не пишем имя в количество.
-    const shiftedIntoQuantity = rawQuantityCell !== "" && rawQuantityCell === name;
-    const quantityCell = shiftedIntoQuantity ? "" : rawQuantityCell;
-    const quantity = parseNumber(quantityCell);
-    const price = parseNumber(cellText(row, columns.price));
-    const amount = parseNumber(cellText(row, columns.amount));
-    const warnings: string[] = [];
-    if (columns.expiry !== undefined && expiryCell !== null && expiryCell !== undefined && expiryCell !== "") {
-      if (date.iso === null && date.raw) warnings.push("не удалось распознать дату срока");
-    }
-    if (columns.quantity !== undefined && quantityCell !== "" && quantity === null) {
-      // Ячейка не пуста, но числа в ней нет («3x2», «5 шт ...», «две»). Такую
-      // строку нельзя брать в журнал: прежний код оставлял её с сырым
-      // количеством, и позиция выглядела полноценной, хотя число в ней
-      // выдумано/нечитаемо. Показываем номер в skipped — человек поправит.
-      skipped.push(sourceRow);
-      continue;
-    }
-    if (quantity !== null && quantity <= 0) {
-      // Нулевое или отрицательное количество — не позиция (пустая ячейка,
-      // возврат, итог). В rows не берём, но номер строки показываем.
-      skipped.push(sourceRow);
-      continue;
-    }
-    if (price !== null && price > 0 && quantity !== null && amount !== null && amount > 0) {
-      // «Сумма» редко равна «цена × кол-во»: в счетах 1С между ними стоит
-      // «Скидка», и без неё предупреждение горело на 12 строках из 16.
-      // Скидка бывает и суммой, и процентом — считаем оба варианта.
-      // «НДС» намеренно не участвует: вычитать его из «Суммы» нельзя, она уже
-      // итоговая (в фикстурах колонки НДС и вовсе нет).
-      const discountCell = cellText(row, columns.discount);
-      const base = price * quantity;
-      const variants = [base];
-      const discount = parseNumber(discountCell);
-      if (discount !== null && discount > 0) {
-        // «Скидка» бывает суммой и процентом: «3%» → 0.03.
-        variants.push(/%/.test(discountCell) ? base * (1 - discount / 100) : base - discount);
-      }
-      const ok = variants.some((v) => Math.abs(v - amount) <= Math.max(1, Math.abs(v) * 0.005));
-      if (!ok) warnings.push(`цена × кол-во = ${base}, в таблице ${amount}`);
-    }
-
-    rows.push({
-      sourceRow,
-      sheet: sheet.name,
-      number: number === null ? cellText(row, columns.number) : String(number),
-      name,
-      code: cellText(row, columns.code),
-      quantity: quantity === null ? cellText(row, columns.quantity) : String(quantity),
-      unit: cellText(row, columns.unit),
-      price: price === null ? cellText(row, columns.price) : String(price),
-      amount: amount === null ? cellText(row, columns.amount) : String(amount),
-      expiresAt: date.iso,
-      rawExpires: date.raw,
-      supplier: cellText(row, columns.supplier) || supplier,
-      warning: warnings.length ? warnings.join("; ") : null,
-    });
+    if (decision.skip) skipped.push(index + 1);
+    if (decision.stop) break;
   }
 
-  const confidence = Math.min(
-    1,
-    0.45 + Object.keys(columns).length * 0.06 + Math.min(rows.length, 10) * 0.02,
-  );
+  return { rows, skipped };
+}
 
+/** Значения одной строки до проверок и склейки в InvoiceRow. */
+interface RowCells {
+  expiryCell: unknown;
+  date: ParsedDate;
+  number: number | null;
+  /** Сырая ячейка количества: при сдвиге колонок в ней лежит имя товара. */
+  rawQuantityCell: string;
+  /** Количество после сдвига: пусто, если в ячейке оказалось имя. */
+  quantityCell: string;
+  quantity: number | null;
+  price: number | null;
+  amount: number | null;
+  discountCell: string;
+}
+
+function readCells(row: unknown[], columns: InvoiceColumns, name: string): RowCells {
+  const expiryCell = columns.expiry === undefined ? null : row[columns.expiry];
+  const rawQuantityCell = cellText(row, columns.quantity);
+  // При сдвиге колонок название может оказаться в ячейке количества
+  // (resolveName уже нашёл его там). Это не «нечитаемое количество», а
+  // пустая ячейка: строку не выбрасываем.
+  const shiftedIntoQuantity = rawQuantityCell !== "" && rawQuantityCell === name;
+  const quantityCell = shiftedIntoQuantity ? "" : rawQuantityCell;
+  return {
+    expiryCell,
+    date: parseInvoiceDate(expiryCell),
+    number: parseNumber(cellText(row, columns.number)),
+    rawQuantityCell,
+    quantityCell,
+    quantity: parseNumber(quantityCell),
+    price: parseNumber(cellText(row, columns.price)),
+    amount: parseNumber(cellText(row, columns.amount)),
+    discountCell: cellText(row, columns.discount),
+  };
+}
+
+/** Показывать ли «не удалось распознать дату срока» для этой строки. */
+function hasUnreadableExpiry(columns: InvoiceColumns, cells: RowCells): boolean {
+  if (columns.expiry === undefined) return false;
+  if (cells.expiryCell === null || cells.expiryCell === undefined || cells.expiryCell === "") {
+    return false;
+  }
+  // truthiness, как в прежней проверке: пустая строка в raw — не «битая дата».
+  return cells.date.iso === null && Boolean(cells.date.raw);
+}
+
+/** Ячейка количества не пуста, но числа в ней нет («3x2», «5 шт ...», «две»). */
+function hasUnreadableQuantity(columns: InvoiceColumns, cells: RowCells): boolean {
+  return columns.quantity !== undefined && cells.quantityCell !== "" && cells.quantity === null;
+}
+
+/** Нулевое или отрицательное количество — не позиция (возврат, итог). */
+function isNonPositiveQuantity(quantity: number | null): boolean {
+  return quantity !== null && quantity <= 0;
+}
+
+/**
+ * Сходится ли «Сумма» с «цена × кол-во» при скидке суммой или процентом.
+ *
+ * «Сумма» редко равна «цена × кол-во»: в счетах 1С между ними стоит «Скидка»,
+ * и без её учёта предупреждение горело на 12 строках из 16. «НДС» намеренно
+ * не участвует: вычитать его из «Суммы» нельзя, она уже итоговая.
+ */
+function expectedAmountsMatch(
+  price: number,
+  quantity: number,
+  amount: number,
+  discountCell: string,
+): boolean {
+  const base = price * quantity;
+  const variants = [base];
+  const discount = parseNumber(discountCell);
+  if (discount !== null && discount > 0) {
+    // «Скидка» бывает суммой и процентом: «3%» → 0.03.
+    variants.push(/%/.test(discountCell) ? base * (1 - discount / 100) : base - discount);
+  }
+  return variants.some((v) => Math.abs(v - amount) <= Math.max(1, Math.abs(v) * 0.005));
+}
+
+/** Расхождение суммы или null, если проверять нечего либо всё сходится. */
+function amountWarning(cells: RowCells): string | null {
+  const { price, quantity, amount } = cells;
+  if (price === null || price <= 0) return null;
+  if (quantity === null || amount === null || amount <= 0) return null;
+  if (expectedAmountsMatch(price, quantity, amount, cells.discountCell)) return null;
+  return `цена × кол-во = ${price * quantity}, в таблице ${amount}`;
+}
+
+/** Предупреждения строки в порядке показа: срок, затем сумма. */
+function rowWarnings(columns: InvoiceColumns, cells: RowCells): string[] {
+  const warnings: string[] = [];
+  if (hasUnreadableExpiry(columns, cells)) warnings.push("не удалось распознать дату срока");
+  const mismatch = amountWarning(cells);
+  if (mismatch) warnings.push(mismatch);
+  return warnings;
+}
+
+function toInvoiceRow(
+  row: unknown[],
+  sourceRow: number,
+  sheetName: string,
+  columns: InvoiceColumns,
+  cells: RowCells,
+  name: string,
+  supplier: string,
+): InvoiceRow {
+  const warnings = rowWarnings(columns, cells);
+  return {
+    sourceRow,
+    sheet: sheetName,
+    number: cells.number === null ? cellText(row, columns.number) : String(cells.number),
+    name,
+    code: cellText(row, columns.code),
+    quantity: cells.quantity === null ? cells.rawQuantityCell : String(cells.quantity),
+    unit: cellText(row, columns.unit),
+    price: cells.price === null ? cellText(row, columns.price) : String(cells.price),
+    amount: cells.amount === null ? cellText(row, columns.amount) : String(cells.amount),
+    expiresAt: cells.date.iso,
+    rawExpires: cells.date.raw,
+    supplier: cellText(row, columns.supplier) || supplier,
+    warning: warnings.length ? warnings.join("; ") : null,
+  };
+}
+
+/** Строка товара или пропуск: нечитаемое/неположительное количество — не позиция. */
+function buildRowDecision(
+  row: unknown[],
+  sourceRow: number,
+  sheetName: string,
+  columns: InvoiceColumns,
+  name: string,
+  supplier: string,
+): RowDecision {
+  const cells = readCells(row, columns, name);
+  if (hasUnreadableQuantity(columns, cells)) return skipBadQuantity();
+  if (isNonPositiveQuantity(cells.quantity)) return skipBadQuantity();
+  return {
+    row: toInvoiceRow(row, sourceRow, sheetName, columns, cells, name, supplier),
+    skip: false,
+    stop: false,
+    sawName: true,
+  };
+}
+
+/** Уверенность в разборе листа: больше известных колонок и строк — выше. */
+function sheetConfidence(columns: InvoiceColumns, rows: InvoiceRow[]): number {
+  return Math.min(1, 0.45 + Object.keys(columns).length * 0.06 + Math.min(rows.length, 10) * 0.02);
+}
+
+/**
+ * Разбирает один лист. Возвращает null, если таблицы товаров на нём нет.
+ *
+ * `inherited` — колонки и поставщик с предыдущего листа/страницы: вторая
+ * страница PDF и следующий лист книги часто идут без заголовка, и без
+ * наследования эти позиции молча терялись.
+ */
+export function parseInvoiceSheet(
+  sheet: SheetGrid,
+  inherited?: { columns: InvoiceColumns; supplier: string },
+): InvoiceParseResult | null {
+  const context = resolveSheetContext(sheet, inherited);
+  if (!context) return null;
+
+  const { rows, skipped } = collectRows(sheet, context);
   return {
     sheet: sheet.name,
-    headerRow: headerIndex + 1,
-    supplier,
-    columns,
+    headerRow: context.headerIndex + 1,
+    supplier: context.supplier,
+    columns: context.columns,
     rows,
     skipped,
-    confidence,
-    continuation,
-    documentDate: header ? findDocumentDate(sheet, headerIndex) : null,
+    confidence: sheetConfidence(context.columns, rows),
+    continuation: context.continuation,
+    documentDate: context.hasHeader ? findDocumentDate(sheet, context.headerIndex) : null,
     sheets: [
       {
         sheet: sheet.name,
-        headerRow: headerIndex + 1,
+        headerRow: context.headerIndex + 1,
         rowCount: rows.length,
         skipped: skipped.length,
-        continuation,
+        continuation: context.continuation,
       },
     ],
   };

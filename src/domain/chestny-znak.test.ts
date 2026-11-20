@@ -64,6 +64,72 @@ describe("parseChestnyZnak", () => {
   });
 });
 
+// Characterization: поведение разбора «по группам» (код с разделителями),
+// зафиксировано на текущей реализации перед разбиением функции.
+describe("parseChestnyZnak — группы AI с разделителями", () => {
+  const GTIN = "04601234567890";
+
+  it("GTIN и серийник в разных группах", () => {
+    const code = parseChestnyZnak(`01${GTIN}${GS}21SER123`);
+
+    expect(code.gtin).toBe(GTIN);
+    expect(code.serial).toBe("SER123");
+    expect(code.looksLikeMarking).toBe(true);
+  });
+
+  it("неизвестный AI обрывает группу, но следующие группы разбираются", () => {
+    const code = parseChestnyZnak(`01${GTIN}99ZZZ${GS}21SER7`);
+
+    expect(code.gtin).toBe(GTIN);
+    expect(code.serial).toBe("SER7");
+    expect(code.verifyKey).toBeNull();
+    expect(code.crypto).toBeNull();
+  });
+
+  it("серийник внутри группы режется по ближайшему 91", () => {
+    const code = parseChestnyZnak(`01${GTIN}21SER42` + `91AB12${GS}92CRYPTO`);
+
+    expect(code.serial).toBe("SER42");
+    expect(code.verifyKey).toBe("AB12");
+    expect(code.crypto).toBe("CRYPTO");
+  });
+
+  it("ключ проверки короче 4 символов берётся как есть", () => {
+    const code = parseChestnyZnak(`01${GTIN}${GS}91AB`);
+
+    expect(code.verifyKey).toBe("AB");
+  });
+
+  it("92 жадно забирает остаток группы, даже если в нём есть «91»", () => {
+    const code = parseChestnyZnak(`01${GTIN}${GS}92CRYPTO91XX`);
+
+    expect(code.crypto).toBe("CRYPTO91XX");
+    expect(code.verifyKey).toBeNull();
+  });
+
+  it("пустые группы и ведущие GS пропускаются", () => {
+    const code = parseChestnyZnak(`${GS}${GS}01${GTIN}${GS}${GS}21SER9${GS}`);
+
+    expect(code.gtin).toBe(GTIN);
+    expect(code.serial).toBe("SER9");
+  });
+
+  it("«01» с числом цифр меньше 14 не считается GTIN", () => {
+    const code = parseChestnyZnak(`01${"0460123456789"}${GS}21SER5`);
+
+    expect(code.gtin).toBeNull();
+    expect(code.serial).toBe("SER5");
+    expect(code.looksLikeMarking).toBe(false);
+  });
+
+  it("пустой серийник (сразу 91) не записывается", () => {
+    const code = parseChestnyZnak(`01${GTIN}${GS}2191AB12`);
+
+    expect(code.serial).toBeNull();
+    expect(code.verifyKey).toBe("AB12");
+  });
+});
+
 describe("describeChestnyZnak", () => {
   it("показывает GTIN и серийник", () => {
     const code = parseChestnyZnak(`01${"04601234567890"}21ABC${GS}`);

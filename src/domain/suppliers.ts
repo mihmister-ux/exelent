@@ -14,8 +14,13 @@
  * которое пришло из Excel или из накладной.
  */
 
-import type { Supplier } from "@/db/types";
-import { cleanSupplierName, sameSpelling, supplierNameKey } from "@/domain/supplier-name";
+import { isInStock, type ShelfItem, type Supplier } from "@/db/types";
+import {
+  cleanSupplierName,
+  hasSupplierNoise,
+  sameSpelling,
+  supplierNameKey,
+} from "@/domain/supplier-name";
 
 /** Служебный идентификатор вкладки «Все». */
 export const ALL_SUPPLIER_IDS = "all";
@@ -347,4 +352,108 @@ export function mergedAliases(old: Supplier, target: Supplier): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))].filter(
     (value) => !sameSpelling(value, target.name),
   );
+}
+
+/** Строка справочника с посчитанными под ней позициями журнала. */
+export interface SupplierRow {
+  supplier: Supplier;
+  inStock: number;
+  total: number;
+}
+
+/**
+ * Справочник плюс счётчики позиций — то, что рисует страница «Поставщики».
+ *
+ * Позиции помнят «сырое» написание (лист Excel, строка накладной), поэтому
+ * складываем по имени и всем алиасам записи: «Гринфито» и «ГРИНФИТО ООО»
+ * дают одну строку. Сначала активные по алфавиту, архивные — в конце.
+ *
+ * Живёт в domain, а не в странице, чтобы это можно было проверить тестом:
+ * счётчики — единственная часть страницы, где ошибка тихая (нули вместо цифр
+ * никто не заметит).
+ */
+export function supplierRows(
+  suppliers: readonly Supplier[],
+  items: readonly ShelfItem[],
+): SupplierRow[] {
+  const counts = new Map<string, { inStock: number; total: number }>();
+  const bump = (name: string, inStock: boolean) => {
+    const current = counts.get(name) ?? { inStock: 0, total: 0 };
+    counts.set(name, {
+      inStock: current.inStock + (inStock ? 1 : 0),
+      total: current.total + 1,
+    });
+  };
+
+  for (const item of items) bump(item.supplier, isInStock(item));
+
+  return suppliers
+    .slice()
+    .sort((a, b) => Number(a.hidden) - Number(b.hidden) || a.name.localeCompare(b.name, "ru"))
+    .map((supplier) => {
+      const keys = new Set([supplier.name, ...supplier.aliases]);
+      let inStock = 0;
+      let total = 0;
+      for (const key of keys) {
+        const found = counts.get(key);
+        if (found) {
+          inStock += found.inStock;
+          total += found.total;
+        }
+      }
+      return { supplier, inStock, total };
+    });
+}
+
+/** Вариант в выпадающем списке «Новый поставщик» с пояснением, почему он здесь. */
+export interface MergeTargetOption {
+  row: SupplierRow;
+  note: string;
+}
+
+/**
+ * Что показать в «Новом поставщике».
+ *
+ * По умолчанию — только дубли и похожие на выбранного «Старого»: полный список
+ * из трёх десятков имён человек читать не станет. «Показать всех» открывает
+ * всё; пустой список без объяснения читался бы как поломка, поэтому страница
+ * отдельно говорит «похожих нет» (см. SuppliersPage).
+ */
+export function mergeTargetOptions(
+  suppliers: readonly Supplier[],
+  active: readonly SupplierRow[],
+  oldId: string,
+  showAll: boolean,
+): MergeTargetOption[] {
+  const rows = active.filter((row) => row.supplier.id !== oldId);
+  if (!oldId || showAll) return rows.map((row) => ({ row, note: "" }));
+
+  const { exact, similar } = mergeCandidates(suppliers, oldId);
+  const similarIds = new Set(similar.map((supplier) => supplier.id));
+  const exactIds = new Set(exact.map((supplier) => supplier.id));
+
+  return rows
+    .filter((row) => exactIds.has(row.supplier.id) || similarIds.has(row.supplier.id))
+    .map((row) => ({
+      row,
+      note: exactIds.has(row.supplier.id) ? "тот же поставщик" : "похожее название",
+    }));
+}
+
+/** Запись, у которой чистка изменит написание, — её и показываем до нажатия кнопки. */
+export interface SupplierNameFix {
+  row: SupplierRow;
+  /** Написание после чистки; если чистить нечего — исходное. */
+  clean: string;
+  /** В названии есть «ООО», ИНН, адрес, кавычки и прочий мусор. */
+  noise: boolean;
+}
+
+export function supplierNameFixes(rows: readonly SupplierRow[]): SupplierNameFix[] {
+  return rows
+    .map((row) => {
+      const clean = cleanSupplierName(row.supplier.name) || row.supplier.name;
+      return { row, clean, noise: hasSupplierNoise(row.supplier.name) };
+    })
+    .filter((entry) => entry.noise || entry.clean !== entry.row.supplier.name);
 }

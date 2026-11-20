@@ -8,6 +8,7 @@ import { toast } from "@/components/ui/toast";
 import { updateItem } from "@/db/repo";
 import type { ShelfItem } from "@/db/types";
 import { describeChestnyZnak, parseChestnyZnak } from "@/domain/chestny-znak";
+import { useHandleDetected } from "@/lib/useHandleDetected";
 import { DataMatrixScanner } from "@/features/scan/DataMatrixScanner";
 import { SupplierField } from "@/features/shelf/SupplierField";
 
@@ -48,17 +49,7 @@ export function EditItemDialog({ item, suppliers, onClose }: EditItemDialogProps
 
   const parsedMark = markCode ? parseChestnyZnak(markCode) : null;
 
-  const handleDetected = (raw: string) => {
-    const code = parseChestnyZnak(raw);
-    setMarkCode(code.raw);
-    setMarked(true);
-    toast(
-      code.looksLikeMarking
-        ? `Марка прочитана: ${describeChestnyZnak(code)}`
-        : "Код прочитан, но маркировкой не выглядит",
-      code.looksLikeMarking ? "success" : "default",
-    );
-  };
+  const handleDetected = useHandleDetected(setMarkCode, setMarked);
 
   const options = supplier && !suppliers.includes(supplier) ? [...suppliers, supplier] : suppliers;
 

@@ -347,6 +347,98 @@ describe("parseInvoiceSheet", () => {
     expect(findDocumentDate(book, 0)).toBeNull();
   });
 
+  // Characterization: фиксируем текущее поведение findDocumentDate ДО
+  // разбиения функции. Ожидания выведены из кода, а не из «как надо бы».
+  describe("findDocumentDate (characterization)", () => {
+    // Наблюдаемое поведение: Date превращается в ISO при склейке строки,
+    // но дата должна стоять ПОСЛЕ «от» после названия документа — иначе
+    // она считается датой другого документа (договора, акта) и отбрасывается.
+    it("Date-ячейка после «от» читается через ISO-склейку", () => {
+      const book = sheet("Страница 1", [
+        ["Счет на оплату № 640 от", new Date(2026, 6, 13)],
+        ["Наименование"],
+      ]);
+      expect(findDocumentDate(book, 1)).toBe("2026-07-13");
+    });
+
+    it("Date-ячейка до названия документа не принимается за дату документа", () => {
+      const book = sheet("Страница 1", [
+        [new Date(2026, 6, 13), "Счет на оплату № 640 от"],
+        ["Наименование"],
+      ]);
+      expect(findDocumentDate(book, 1)).toBeNull();
+    });
+
+    it("читает ISO-дату прямо в заголовке", () => {
+      const book = sheet("Страница 1", [
+        ["Накладная № 5 от 2026-07-13"],
+        ["Наименование"],
+      ]);
+      expect(findDocumentDate(book, 1)).toBe("2026-07-13");
+    });
+
+    it("понимает двузначный год в заголовке", () => {
+      const book = sheet("Страница 1", [
+        ["Счет на оплату № 640 от 16.02.24"],
+        ["Наименование"],
+      ]);
+      expect(findDocumentDate(book, 1)).toBe("2024-02-16");
+    });
+
+    it("пропускает null/undefined ячейки при склейке строки", () => {
+      const book = sheet("Страница 1", [
+        [null, undefined, "Счет на оплату № 640 от 13.07.2026"],
+        ["Наименование"],
+      ]);
+      expect(findDocumentDate(book, 1)).toBe("2026-07-13");
+    });
+
+    it("ищет заголовок только в окне 30 строк над таблицей", () => {
+      const rows: unknown[][] = [["Счет на оплату № 640 от 13.07.2026"]];
+      for (let i = 0; i < 33; i += 1) rows.push([`Реквизит ${i}`]);
+      rows.push(["Наименование"]);
+      const book = sheet("Страница 1", rows);
+      // Заголовок на 34 строки выше таблицы — вне окна, дата не найдена.
+      expect(findDocumentDate(book, 34)).toBeNull();
+    });
+
+    it("не берёт дату без «от» после названия документа", () => {
+      const book = sheet("Страница 1", [
+        ["Счет на оплату № 640 13 июля 2026 г."],
+        ["Наименование"],
+      ]);
+      expect(findDocumentDate(book, 1)).toBeNull();
+    });
+
+    it("берёт дату из заголовка, даже если выше есть другая дата", () => {
+      const book = sheet("Страница 1", [
+        ["Акт от 17.11.27"],
+        ["Счет на оплату № 640 от 13.07.2026"],
+        ["Наименование"],
+      ]);
+      expect(findDocumentDate(book, 2)).toBe("2026-07-13");
+    });
+
+    // headerIndex = 0 означает «таблица с первой строки»: строк выше нет,
+    // поэтому окно кандидатов пустое и дата не ищется вовсе.
+    it("при headerIndex = 0 искать негде — null", () => {
+      const book = sheet("Страница 1", [["Счет на оплату № 640 от 13.07.2026"]]);
+      expect(findDocumentDate(book, 0)).toBeNull();
+    });
+
+    it("при headerIndex = 1 дата берётся из единственной строки выше", () => {
+      const book = sheet("Страница 1", [
+        ["Счет на оплату № 640 от 13.07.2026"],
+        ["Наименование"],
+      ]);
+      expect(findDocumentDate(book, 1)).toBe("2026-07-13");
+    });
+
+    it("возвращает null на пустой сетке", () => {
+      expect(findDocumentDate(sheet("Пусто", []), 0)).toBeNull();
+    });
+  });
+
   it("не принимает строку итогов без подписи за товар", () => {
     const book = sheet("Товары", [
       ["№", "Товар (Услуга)", "Код", "Кол-во", "Ед.", "Цена", "Сумма"],
@@ -439,5 +531,242 @@ describe("parseInvoiceSheet", () => {
     const result = parseInvoice([first, junk]);
     expect(result?.rows.map((r) => r.name)).toEqual(["Конфеты"]);
     expect(result?.sheets).toHaveLength(1);
+  });
+});
+
+/**
+ * Characterization перед разбиением parseInvoiceSheet (cplx 50, 142 строки).
+ * Каждый тест фиксирует ФАКТИЧЕСКОЕ поведение текущего кода — включая места,
+ * где комментарий в коде обещает не то, что делает реализация. Тесты должны
+ * быть зелёными ДО правки: после рефакторинга они доказывают, что поведение
+ * не изменилось.
+ */
+describe("parseInvoiceSheet (characterization перед разбиением)", () => {
+  it("сдвиг колонок: имя товара из «Кол-во» попадает и в quantity (текущее поведение)", () => {
+    // Комментарий в коде обещает «не пишем имя в количество», но строка
+    // row.quantity берёт сырую ячейку. Фиксируем как есть; исправление —
+    // отдельной задачей, здесь поведение не меняем.
+    const book = sheet("Лист1", [
+      ["№", "Наименование", "Кол-во", "Цена", "Сумма"],
+      [1, "2", "Конфеты шоколадные", 24, 2400],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows[0]).toMatchObject({
+      sourceRow: 2,
+      number: "1",
+      name: "Конфеты шоколадные",
+      quantity: "Конфеты шоколадные",
+      price: "24",
+      amount: "2400",
+    });
+  });
+
+  it("пустая строка внутри таблицы не обрывает разбор, если ниже есть товар", () => {
+    const book = sheet("Т", [
+      ["Наименование", "Кол-во", "Цена", "Сумма"],
+      ["Товар A", 1, 10, 10],
+      ["", "", "", ""],
+      ["Товар B", 2, 20, 40],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows.map((row) => `${row.sourceRow}:${row.name}`)).toEqual([
+      "2:Товар A",
+      "4:Товар B",
+    ]);
+    expect(result?.skipped).toEqual([3]);
+    expect(result?.confidence).toBeCloseTo(0.73, 10);
+    expect(result?.sheets[0]).toMatchObject({ rowCount: 2, skipped: 1 });
+  });
+
+  it("четыре пустые строки подряд обрывают разбор: товар ниже пробела не ищется", () => {
+    // MAX_BLANK_GAP = 3: goodsAhead смотрит только три строки вперёд.
+    const book = sheet("Т", [
+      ["Наименование", "Кол-во"],
+      ["Товар A", 1],
+      [null, null],
+      [null, null],
+      [null, null],
+      [null, null],
+      ["Товар B", 2],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows.map((row) => row.name)).toEqual(["Товар A"]);
+    // Строка, на которой разбор оборван, в skipped не попадает.
+    expect(result?.skipped).toEqual([]);
+  });
+
+  it("пустая строка до первой позиции попадает в skipped, но разбор не обрывает", () => {
+    const book = sheet("Т", [
+      ["Наименование", "Кол-во"],
+      [null, null],
+      ["Товар A", 1],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows.map((row) => `${row.sourceRow}:${row.name}`)).toEqual(["3:Товар A"]);
+    expect(result?.skipped).toEqual([2]);
+    expect(result?.confidence).toBeCloseTo(0.59, 10);
+  });
+
+  it("итог до первой позиции пропускается, разбор продолжается", () => {
+    const book = sheet("Т", [
+      ["Наименование", "Кол-во"],
+      ["Итого", 2],
+      ["Товар A", 1],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows.map((row) => row.name)).toEqual(["Товар A"]);
+    expect(result?.skipped).toEqual([2]);
+  });
+
+  it("лист без заголовка продолжает таблицу с унаследованными колонками и поставщиком", () => {
+    const second = sheet("Лист2", [
+      [3, "Печенье", 4, 30, 120],
+    ]);
+    const result = parseInvoiceSheet(second, {
+      columns: { number: 0, name: 1, quantity: 2, price: 3, amount: 4 },
+      supplier: "ООО Ромашка",
+    });
+    expect(result?.headerRow).toBe(0);
+    expect(result?.continuation).toBe(true);
+    expect(result?.supplier).toBe("ООО Ромашка");
+    expect(result?.documentDate).toBeNull();
+    expect(result?.rows[0]).toMatchObject({
+      sourceRow: 1,
+      number: "3",
+      name: "Печенье",
+      quantity: "4",
+      supplier: "ООО Ромашка",
+    });
+    expect(result?.confidence).toBeCloseTo(0.77, 10);
+  });
+
+  it("заголовок есть, но поставщика нет — берётся унаследованный", () => {
+    // «Лист2» — служебное имя, supplierFromSheet его игнорирует.
+    const book = sheet("Лист2", [
+      ["Наименование", "Кол-во", "Цена", "Сумма"],
+      ["Товар A", 1, 10, 10],
+    ]);
+    const result = parseInvoiceSheet(book, {
+      columns: { number: 0, name: 1, quantity: 2, price: 3, amount: 4 },
+      supplier: "ООО Ромашка",
+    });
+    expect(result?.continuation).toBe(false);
+    expect(result?.headerRow).toBe(1);
+    expect(result?.supplier).toBe("ООО Ромашка");
+  });
+
+  it("пустая ячейка «Годен до» не даёт предупреждения", () => {
+    const book = sheet("Т", [
+      ["Наименование", "Годен до", "Кол-во"],
+      ["Товар A", "", 1],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows[0]).toMatchObject({
+      expiresAt: null,
+      rawExpires: null,
+      warning: null,
+    });
+  });
+
+  it("колонки срока нет — предупреждения нет", () => {
+    const book = sheet("Т", [
+      ["Наименование", "Кол-во"],
+      ["Товар A", 1],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows[0]).toMatchObject({ expiresAt: null, rawExpires: null, warning: null });
+  });
+
+  it("скидка 0 и отрицательная не участвуют в проверке суммы", () => {
+    const book = sheet("Т", [
+      ["Наименование", "Кол-во", "Цена", "Скидка", "Сумма"],
+      ["Товар A", 10, 100, "0", 950],
+      ["Товар B", 10, 100, "-5", 950],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows.map((row) => row.warning)).toEqual([
+      "цена × кол-во = 1000, в таблице 950",
+      "цена × кол-во = 1000, в таблице 950",
+    ]);
+  });
+
+  it("нулевая цена выключает проверку суммы", () => {
+    const book = sheet("Т", [
+      ["Наименование", "Кол-во", "Цена", "Сумма"],
+      ["Товар A", 3, 0, 999],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows[0].warning).toBeNull();
+  });
+
+  it("допуск проверки суммы — 0,5 % от базы, но не меньше 1", () => {
+    const book = sheet("Т", [
+      ["Наименование", "Кол-во", "Цена", "Сумма"],
+      ["Товар A", 3, 100, 301.4],
+      ["Товар B", 3, 100, 302.6],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows.map((row) => row.warning)).toEqual([
+      null,
+      "цена × кол-во = 300, в таблице 302.6",
+    ]);
+  });
+
+  it("строка нумерации колонок уходит в skipped до разбора имени", () => {
+    const book = sheet("Т", [
+      ["№", "Наименование", "Кол-во", "Цена"],
+      [1, 2, 3, 4],
+      [1, "Товар A", 1, 10],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.skipped).toEqual([2]);
+    expect(result?.rows.map((row) => `${row.sourceRow}:${row.name}`)).toEqual(["3:Товар A"]);
+  });
+
+  it("пустое количество и нулевая сумма — позиция остаётся с сырыми строками", () => {
+    const book = sheet("Т", [
+      ["Наименование", "Кол-во", "Цена", "Сумма"],
+      ["Товар A", "", 10, 0],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows[0]).toMatchObject({
+      name: "Товар A",
+      quantity: "",
+      price: "10",
+      amount: "0",
+      warning: null,
+    });
+  });
+
+  it("строка с наименованием и битым количеством считается «видели данные»", () => {
+    // Дифференциальный прогон показал: «видели данные» — это про найденное
+    // имя, а не про добавленную позицию. Строка ниже уходит в skipped, но
+    // защита от обрыва на ложном маркере («Итого») уже включена — иначе
+    // остаток накладной после битой строки молча терялся бы.
+    const book = sheet("Т", [
+      ["Наименование", "Кол-во", "Цена", "Сумма"],
+      ["Товар A", "3x2", 10, 60],
+      ["Итого", "", "", ""],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows).toEqual([]);
+    // Строка обрыва в skipped не попадает, битая — попадает.
+    expect(result?.skipped).toEqual([2]);
+  });
+
+  it("строка без наименования, обрывающая разбор, попадает в skipped", () => {
+    // В отличие от пустой строки/итога: их номер в skipped не пишется.
+    const book = sheet("Т", [
+      ["Наименование", "Кол-во", "Цена", "Сумма"],
+      ["Товар A", 1, 10, 10],
+      [0, 0, 0, 0],
+    ]);
+    const result = parseInvoiceSheet(book);
+    expect(result?.rows.map((row) => row.name)).toEqual(["Товар A"]);
+    expect(result?.skipped).toEqual([3]);
+  });
+
+  it("без заголовка и без наследования — null", () => {
+    expect(parseInvoiceSheet(sheet("Т", [["ИНН 123"]]))).toBeNull();
   });
 });

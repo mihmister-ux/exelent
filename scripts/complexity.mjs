@@ -2,8 +2,12 @@
 // Simplified cyclomatic-complexity analyzer (no deps, no internet).
 // Truth on the formula: complexity = 1 + if + else-if + case + && + || + ? + catch.
 // Extras reported but NOT added to the score: loops (for/while/do) and body length.
-// Usage: node scripts/complexity.mjs <file.ts> [more.ts ...] [--json]
-import { readFileSync, existsSync } from 'node:fs';
+// Usage: node scripts/complexity.mjs [file.ts ...] [--json]
+//   no file arguments => walks src/ for *.ts / *.tsx (tests and *.d.ts excluded)
+// Parser/counting rules are pinned by scripts/complexity.selftest.mjs.
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { join, extname, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const ARG_LIMIT_WARN = 10;
 const ARG_LIMIT_CRIT = 15;
@@ -13,6 +17,7 @@ const LINES_CRIT = 80;
 const KEYWORDS = new Set([
   'if', 'for', 'while', 'switch', 'catch', 'return', 'do', 'else', 'typeof',
   'new', 'function', 'constructor', 'super', 'await', 'with', 'try',
+  'async', 'get', 'set',
 ]);
 
 // Replace comments / strings / regex literals with spaces so braces and
@@ -98,61 +103,111 @@ const matchBrace = (text, open) => {
   return -1;
 };
 
-// Body = the first block after the parameter list. A return/param type such as
-// `: { a: number }` produces an extra block first; when another block follows
-// immediately, that one is the body.
-function findBody(text, from) {
+const skipWs = (text, i) => {
+  while (i < text.length && /\s/.test(text[i])) i += 1;
+  return i;
+};
+
+// Index of the `)` that closes the `(` at `open`, counting nested parens only.
+// Braces/brackets inside the parameter list (destructuring, default values,
+// type annotations) are skipped for free: they never change the paren depth.
+const matchParen = (text, open) => {
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    if (text[i] === '(') depth += 1;
+    else if (text[i] === ')') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+};
+
+// A return type can itself contain blocks: `: { rows: Row[] }`,
+// `: { first: number } | null`, `: Promise<{ id: string }>`, `: (x) => void`.
+// Walk the annotation and tell those blocks apart from the function body that
+// follows them.
+function classifyAnnotation(text, from) {
+  let angle = 0;
+  let paren = 0;
+  let bracket = 0;
   let i = from;
-  while (i < text.length && text[i] !== '{') {
-    if (text[i] === ';' || text[i] === '}') return null; // signature only (overload/type)
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '<') { angle += 1; i += 1; continue; }
+    if (c === '>' && angle > 0) { angle -= 1; i += 1; continue; }
+    if (c === '(') { paren += 1; i += 1; continue; }
+    if (c === ')') {
+      if (paren === 0) return { kind: 'none' };  // the annotation ended inside a call
+      paren -= 1;
+      i += 1;
+      continue;
+    }
+    if (c === '[') { bracket += 1; i += 1; continue; }
+    if (c === ']' && bracket > 0) { bracket -= 1; i += 1; continue; }
+    if (angle === 0 && paren === 0 && bracket === 0) {
+      if (c === ';') return { kind: 'none' };                     // overload/declaration
+      if (c === '=' && text[i + 1] === '>') { i += 2; continue; } // function type; body follows
+      if (c === '{') {
+        const close = matchBrace(text, i);
+        if (close === -1) return { kind: 'none' };
+        const next = skipWs(text, close + 1);
+        const n = text[next];
+        if (n === '{') return { kind: 'body', start: next };      // object type, then the body
+        // The annotation goes on: `| null`, `& Extra`, `[]`, `Promise<...>`.
+        if (n === '|' || n === '&' || n === '[' || n === '>' || n === '.') { i = close + 1; continue; }
+        if (n === ';' || n === '=' || n === ')' || n === ',') return { kind: 'none' };
+        return { kind: 'body', start: i };                         // the block WAS the body
+      }
+    }
     i += 1;
   }
-  if (i >= text.length) return null;
-  const close = matchBrace(text, i);
+  return { kind: 'none' };
+}
+
+// What follows the parameter list: `{` (block body), `=> {` (arrow with a
+// block body), `=> expr` (expression body, handled by findExprBody), a
+// `: ReturnType` annotation, or nothing (a call, an overload).
+function classifyAfterParams(text, from) {
+  for (let i = skipWs(text, from); i < text.length;) {
+    const c = text[i];
+    if (c === '{') return { kind: 'body', start: i };
+    if (c === ';') return { kind: 'none' };
+    if (c === '=' && text[i + 1] === '>') {
+      const k = skipWs(text, i + 2);
+      // `arrow` is still *our* body, but it is not a method body: a call taking
+      // a callback (`onArchive={async () => {`) must not become a function.
+      return text[k] === '{' ? { kind: 'arrow', start: k } : { kind: 'expr' };
+    }
+    if (c === ':') return classifyAnnotation(text, skipWs(text, i + 1));
+    return { kind: 'none' }; // a call/property chain: no body here
+  }
+  return { kind: 'none' };
+}
+
+// The body is the block after the parameter list — never inside it. A
+// multi-line destructuring parameter (`}: Props) {`) closes with a `}` that
+// ends a parameter, not the body; the signature is matched and skipped first.
+function findBody(text, paramOpen) {
+  const paramClose = matchParen(text, paramOpen);
+  if (paramClose === -1) return null;
+  const head = classifyAfterParams(text, paramClose + 1);
+  if (head.kind !== 'body' && head.kind !== 'arrow') return null;
+  const close = matchBrace(text, head.start);
   if (close === -1) return null;
-  let j = close + 1;
-  // After the annotation block there may be a return-type suffix
-  // (`| null`, `[]`, `Promise<...>`) before the real body `{`.
-  while (j < text.length) {
-    while (j < text.length && /\s/.test(text[j])) j += 1;
-    if (text[j] === '|') {
-      j += 1;
-      while (j < text.length && text[j] !== '{' && text[j] !== ';') j += 1;
-      continue;
-    }
-    if (text[j] === '[' && text[j + 1] === ']') { j += 2; continue; }
-    if (text[j] === '<') {
-      let d = 0;
-      for (; j < text.length; j += 1) {
-        if (text[j] === '<') d += 1;
-        else if (text[j] === '>') { d -= 1; if (d === 0) { j += 1; break; } }
-      }
-      continue;
-    }
-    break;
-  }
-  if (text[j] === '{') {
-    const close2 = matchBrace(text, j);
-    if (close2 !== -1) return { start: j, end: close2 };
-  }
-  return { start: i, end: close };
+  return { start: head.start, end: close };
 }
 
 // Arrow with an expression body (`const f = (x) => x ? 1 : 0;`): no braces,
 // so the span runs from `=>` to the statement's semicolon.
 function findExprBody(text, parenOpen) {
-  let i = parenOpen;
-  let depth = 0;
-  for (; i < text.length; i += 1) {
-    if (text[i] === '(') depth += 1;
-    else if (text[i] === ')') { depth -= 1; if (depth === 0) break; }
-  }
-  if (i >= text.length) return null;
+  const paramClose = matchParen(text, parenOpen);
+  if (paramClose === -1) return null;
   // After the parameter list, an arrow's `=>` may only be preceded by a
   // return-type annotation (`: Type`, with generic/object types allowed).
   // Anything else (`.`, `(`, `[`, `as`, `?`) means this is a call/chain or a
   // non-function expression; its nested callbacks are NOT this function.
-  let k = i + 1;
+  let k = paramClose + 1;
   while (k < text.length && /\s/.test(text[k])) k += 1;
   if (text[k] === ':') {
     let depth = 0;
@@ -213,21 +268,21 @@ function collectFunctions(text) {
   }
 
   // class methods and object-literal methods: name(args) { ... }
-  const reMethod = /(?:^|[\n;{}])\s*(?:(?:public|private|protected|static|readonly|async|override)\s+)*([A-Za-z_$][\w$]*)\s*\??\s*(?:<[^<>]*>)?\s*\(/g;
+  // `?` must sit tight against the name: `name?(args)` is an optional method,
+  // while `cond ? (...)` is a ternary inside JSX and must not match here.
+  const reMethod = /(?:^|[\n;{}])\s*(?:(?:public|private|protected|static|readonly|async|override)\s+)*([A-Za-z_$][\w$]*)\??\s*(?:<[^<>]*>)?\s*\(/g;
   while ((m = reMethod.exec(text)) !== null) {
     const name = m[1];
     if (KEYWORDS.has(name)) continue;
     const paren = m.index + m[0].length - 1;
-    // reject plain calls: they are followed by . ; , ) or end of expression
-    let j = paren;
-    let depth = 0;
-    for (; j < text.length; j += 1) {
-      if (text[j] === '(') depth += 1;
-      else if (text[j] === ')') { depth -= 1; if (depth === 0) break; }
-    }
-    const after = text.slice(j + 1).replace(/^\s*(?::[^{;=]+)?/, '');
-    if (!after.startsWith('{')) continue;
-    add(name, m.index, paren);
+    const parenClose = matchParen(text, paren);
+    if (parenClose === -1) continue;
+    // A plain call is followed by `. ; , )` and has no body — the classifier
+    // rejects those; a method or object-literal function gets its block.
+    if (classifyAfterParams(text, parenClose + 1).kind !== 'body') continue;
+    // The match starts at the delimiter before the name (`{\n  save(`), so point
+    // at the name itself: otherwise `lines` is off by one for every method.
+    add(name, m.index + m[0].indexOf(name), paren);
   }
   return found;
 }
@@ -262,25 +317,34 @@ function countDecisions(body) {
   return { total, ifs, cases, andOr, ternaries, catches, loops };
 }
 
-const files = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const asJson = process.argv.includes('--json');
-if (files.length === 0) {
-  console.error('usage: node scripts/complexity.mjs <file.ts> [more.ts ...] [--json]');
-  process.exit(2);
+const DEFAULT_ROOT = 'src';
+const SOURCE_EXT = new Set(['.ts', '.tsx']);
+// Tests measure the tests, not the code, and `*.d.ts` has no bodies.
+const NOT_SOURCE = /\.(test|spec)\.[cm]?[jt]sx?$|\.d\.ts$/;
+
+const toPosix = (p) => p.split(sep).join('/');
+
+function walkSources(dir) {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = toPosix(join(dir, entry.name));
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+      out.push(...walkSources(full));
+    } else if (SOURCE_EXT.has(extname(entry.name)) && !NOT_SOURCE.test(entry.name)) {
+      out.push(full);
+    }
+  }
+  return out;
 }
 
-const rows = [];
-const missing = [];
-for (const file of files) {
-  if (!existsSync(file)) { missing.push(file); continue; }
-  const raw = readFileSync(file, 'utf8');
+export function analyzeSource(raw, file = '<memory>') {
   const text = strip(raw);
-  for (const fn of collectFunctions(text)) {
-    const bodyText = text.slice(fn.body.start, fn.body.end + 1);
-    const d = countDecisions(bodyText);
+  return collectFunctions(text).map((fn) => {
+    const d = countDecisions(text.slice(fn.body.start, fn.body.end + 1));
     const startLine = lineOf(text, fn.namePos);
     const endLine = lineOf(text, fn.body.end);
-    rows.push({
+    return {
       file,
       name: fn.name,
       complexity: d.total,
@@ -288,39 +352,66 @@ for (const file of files) {
       line: startLine,
       loops: d.loops,
       parts: d,
-    });
-  }
+    };
+  });
 }
 
-rows.sort((a, b) => b.complexity - a.complexity || b.lines - a.lines);
+export const analyzeFile = (file) => analyzeSource(readFileSync(file, 'utf8'), file);
 
-if (asJson) {
-  console.log(JSON.stringify(rows, null, 2));
-} else {
-  const flag = (r) => (r.complexity > ARG_LIMIT_CRIT ? 'CRIT' : r.complexity > ARG_LIMIT_WARN ? 'WARN' : '');
-  const longFlag = (r) => (r.lines > LINES_CRIT ? 'LONG!' : r.lines > LINES_WARN ? 'long' : '');
-
-  const head = ['flag', 'file', 'function', 'cplx', 'lines', 'at', 'loops'];
-  const data = rows.map((r) => [flag(r), r.file, r.name, String(r.complexity), String(r.lines), String(r.line), String(r.loops)]);
-  const w = head.map((h, i) => Math.max(h.length, ...data.map((d) => d[i].length)));
-  const line = (cells) => cells.map((c, i) => c.padEnd(w[i])).join('  ');
-
-  console.log(line(head));
-  console.log(w.map((n) => '-'.repeat(n)).join('  '));
-  for (const d of data) console.log(line(d));
-
-  const crit = rows.filter((r) => r.complexity > ARG_LIMIT_CRIT);
-  const warn = rows.filter((r) => r.complexity > ARG_LIMIT_WARN && r.complexity <= ARG_LIMIT_CRIT);
-  const longs = rows.filter((r) => r.lines > LINES_WARN);
-  console.log('');
-  console.log(
-    `SUMMARY  functions=${rows.length}  crit(>${ARG_LIMIT_CRIT})=${crit.length}  ` +
-    `warn(>${ARG_LIMIT_WARN})=${warn.length}  long(>${LINES_WARN} lines)=${longs.length}` +
-    (missing.length ? `  missing=${missing.length}` : ''),
-  );
-  if (crit.length) {
-    console.log(`CRITICAL  ${crit.map((r) => `${r.name}(${r.complexity})`).join(', ')}`);
+/** @returns {0|2} process exit code */
+export function main(argv) {
+  const asJson = argv.includes('--json');
+  const requested = argv.filter((a) => !a.startsWith('--'));
+  let files = requested.map(toPosix);
+  if (requested.length === 0) {
+    if (!existsSync(DEFAULT_ROOT)) {
+      console.error(`usage: node scripts/complexity.mjs [file.tsx ...] [--json]  (no ${DEFAULT_ROOT}/ here)`);
+      return 2;
+    }
+    files = walkSources(DEFAULT_ROOT).sort();
   }
-  for (const f of missing) console.log(`MISSING  ${f}`);
+
+  const rows = [];
+  const missing = [];
+  for (const file of files) {
+    if (!existsSync(file)) { missing.push(file); continue; }
+    rows.push(...analyzeFile(file));
+  }
+
+  rows.sort((a, b) => b.complexity - a.complexity || b.lines - a.lines);
+
+  if (asJson) {
+    console.log(JSON.stringify(rows, null, 2));
+  } else {
+    const flag = (r) => (r.complexity > ARG_LIMIT_CRIT ? 'CRIT' : r.complexity > ARG_LIMIT_WARN ? 'WARN' : '');
+
+    const head = ['flag', 'file', 'function', 'cplx', 'lines', 'at', 'loops'];
+    const data = rows.map((r) => [flag(r), r.file, r.name, String(r.complexity), String(r.lines), String(r.line), String(r.loops)]);
+    const w = head.map((h, i) => Math.max(h.length, ...data.map((d) => d[i].length)));
+    const line = (cells) => cells.map((c, i) => c.padEnd(w[i])).join('  ');
+
+    console.log(line(head));
+    console.log(w.map((n) => '-'.repeat(n)).join('  '));
+    for (const d of data) console.log(line(d));
+
+    const crit = rows.filter((r) => r.complexity > ARG_LIMIT_CRIT);
+    const warn = rows.filter((r) => r.complexity > ARG_LIMIT_WARN && r.complexity <= ARG_LIMIT_CRIT);
+    const longs = rows.filter((r) => r.lines > LINES_WARN);
+    console.log('');
+    console.log(
+      `SUMMARY  functions=${rows.length}  crit(>${ARG_LIMIT_CRIT})=${crit.length}  ` +
+      `warn(>${ARG_LIMIT_WARN})=${warn.length}  long(>${LINES_WARN} lines)=${longs.length}` +
+      (missing.length ? `  missing=${missing.length}` : ''),
+    );
+    if (crit.length) {
+      console.log(`CRITICAL  ${crit.map((r) => `${r.name}(${r.complexity})`).join(', ')}`);
+    }
+    for (const f of missing) console.log(`MISSING  ${f}`);
+  }
+  return 0;
 }
-process.exit(0);
+
+const isEntry = Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
+if (isEntry) {
+  process.exitCode = main(process.argv.slice(2));
+}

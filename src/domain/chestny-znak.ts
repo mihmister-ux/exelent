@@ -45,58 +45,69 @@ function normalizeSeparators(raw: string): string {
   return raw.replace(/[\u00e9\u00e2\u001d\u001e\u001f]+/g, "\u001d");
 }
 
+/** Хвост серийника: до ближайшего «91»/«92» либо до конца строки. */
+function cutSerial(tail: string): { serial: string; rest: string } {
+  const cuts = [tail.indexOf("91"), tail.indexOf("92")].filter((i) => i >= 0);
+  const end = cuts.length > 0 ? Math.min(...cuts) : tail.length;
+  return { serial: tail.slice(0, end), rest: tail.slice(end) };
+}
+
+/**
+ * Разбирает один AI из начала остатка группы и отдаёт новый остаток.
+ * null — AI неизвестен: дальше группу не разобрать.
+ */
+function applyAi(result: Partial<ChestnyZnakCode>, rest: string): string | null {
+  switch (rest.slice(0, 2)) {
+    case "21": {
+      const cut = cutSerial(rest.slice(2));
+      if (cut.serial) result.serial = cut.serial;
+      return cut.rest;
+    }
+    case "91": {
+      const value = rest.slice(2, 6);
+      if (value) result.verifyKey = value;
+      return rest.slice(6);
+    }
+    case "92": {
+      const value = rest.slice(2);
+      if (value) result.crypto = value;
+      return "";
+    }
+    default:
+      return null;
+  }
+}
+
+/** Остаток группы — цепочка AI подряд, пока они известны. */
+function applyAiChain(result: Partial<ChestnyZnakCode>, rest: string): void {
+  let tail: string | null = rest;
+  while (tail) tail = applyAi(result, tail);
+}
+
+/**
+ * Одна группа. Ключевой случай: первая группа часто содержит
+ * «01 + GTIN + 21 + серийник» слитно (так отдают сканеры без GS после
+ * серийника). Поэтому идём по строке как по хвосту, а не читаем только
+ * два первых символа.
+ */
+function parseGroup(group: string, result: Partial<ChestnyZnakCode>): void {
+  let rest = group;
+
+  if (rest.startsWith("01") && rest.length >= 16) {
+    result.gtin = rest.slice(2, 16);
+    rest = rest.slice(16);
+  }
+
+  applyAiChain(result, rest);
+}
+
 /** Идём по группам AI, где поля разделены '\u001d'. */
 function parseByGroups(input: string): Partial<ChestnyZnakCode> {
   const result: Partial<ChestnyZnakCode> = {};
-  // Начальный GS (после FNC1) отбрасываем.
-  const groups = input.replace(/^\u001d+/, "").split("\u001d");
-
-  for (const group of groups) {
-    if (!group) continue;
-
-    // Ключевой случай: первая группа часто содержит «01 + GTIN + 21 + серийник»
-    // слитно (так отдают сканеры без GS после серийника). Поэтому идём по
-    // строке как по хвосту, а не читаем только два первых символа.
-    let rest = group;
-
-    if (rest.startsWith("01") && rest.length >= 16) {
-      result.gtin = rest.slice(2, 16);
-      rest = rest.slice(16);
-    }
-
-    // Дальше внутри той же группы может идти серийник, ключ, подпись.
-    while (rest) {
-      const ai = rest.slice(0, 2);
-
-      if (ai === "21") {
-        const tail = rest.slice(2);
-        const candidates = [tail.indexOf("91"), tail.indexOf("92")].filter((i) => i >= 0);
-        const end = candidates.length > 0 ? Math.min(...candidates) : tail.length;
-        const value = tail.slice(0, end);
-        if (value) result.serial = value;
-        rest = tail.slice(end);
-        continue;
-      }
-
-      if (ai === "91") {
-        const value = rest.slice(2, 6);
-        if (value) result.verifyKey = value;
-        rest = rest.slice(6);
-        continue;
-      }
-
-      if (ai === "92") {
-        const value = rest.slice(2);
-        if (value) result.crypto = value;
-        rest = "";
-        continue;
-      }
-
-      // Неизвестный AI — дальше не разобрать, выходим из группы.
-      break;
-    }
+  // Начальный GS (после FNC1) отбрасываем; пустые группы пропускаем.
+  for (const group of input.replace(/^\u001d+/, "").split("\u001d")) {
+    if (group) parseGroup(group, result);
   }
-
   return result;
 }
 
@@ -118,12 +129,9 @@ function parseByPrefixes(input: string): Partial<ChestnyZnakCode> {
   // Серийник: от «21» до ближайшего «91»/«92» либо до конца.
   const serialStart = rest.indexOf("21");
   if (serialStart === 0) {
-    const tail = rest.slice(2);
-    const candidates = [tail.indexOf("91"), tail.indexOf("92")].filter((i) => i >= 0);
-    const end = candidates.length > 0 ? Math.min(...candidates) : tail.length;
-    const serial = tail.slice(0, end);
-    if (serial) result.serial = serial;
-    rest = tail.slice(end);
+    const cut = cutSerial(rest.slice(2));
+    if (cut.serial) result.serial = cut.serial;
+    rest = cut.rest;
   }
 
   const vk = rest.indexOf("91");

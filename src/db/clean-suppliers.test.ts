@@ -178,3 +178,86 @@ describe("cleanSupplierNames", () => {
     expect(active[0].name).toBe("Гринфито");
   });
 });
+
+/**
+ * Граничные случаи characterization-набора: фиксируют поведение ДО разбиения
+ * `cleanSupplierNames`. Ожидания сняты с рабочей версии, а не придуманы.
+ */
+describe("cleanSupplierNames — граничные случаи", () => {
+  it("имя целиком из формы юрлица остаётся как есть", async () => {
+    await db.suppliers.bulkPut([supplier("s1", "ООО")]);
+    await db.items.bulkPut([item("i1", "ООО")]);
+
+    const result = await cleanSupplierNames();
+
+    expect(result).toEqual({ before: 1, after: 1, renamed: 0, itemsTouched: 0, merged: [] });
+    const [row] = await db.suppliers.toArray();
+    expect(row.name).toBe("ООО");
+  });
+
+  it("кавычки, «ПКФ» и лишние пробелы схлопываются в одно имя", async () => {
+    await db.suppliers.bulkPut([
+      supplier("s1", 'ООО "ПКФ "ДВЕ ЛИНИИ"'),
+      supplier("s2", "Две  линии"),
+    ]);
+    await db.items.bulkPut([item("i1", 'ООО "ПКФ "ДВЕ ЛИНИИ"'), item("i2", "Две  линии")]);
+
+    const result = await cleanSupplierNames();
+
+    expect(result.before).toBe(2);
+    expect(result.after).toBe(1);
+    expect(result.renamed).toBe(1);
+    expect(result.itemsTouched).toBe(1);
+    const active = (await db.suppliers.toArray()).filter((s) => !s.hidden);
+    expect(active).toHaveLength(1);
+    // Главной стала запись, чьё имя уже совпадает с чистым «как написание»
+    // (пробелы не важны): «Две  линии» → «Две линии», а капс-вариант ушёл в архив.
+    expect(active[0].name).toBe("Две линии");
+  });
+
+  it("пустой поставщик позиции не трогает", async () => {
+    await db.suppliers.bulkPut([supplier("s1", "Гринфито")]);
+    await db.items.bulkPut([item("i1", "")]);
+
+    const result = await cleanSupplierNames();
+
+    expect(result.itemsTouched).toBe(0);
+    const [row] = await db.items.toArray();
+    expect(row.supplier).toBe("");
+    expect(row.supplierId).toBeUndefined();
+  });
+
+  it("ё и е — одно написание", async () => {
+    await db.suppliers.bulkPut([supplier("s1", "Ёлки ООО"), supplier("s2", "Елки")]);
+
+    const result = await cleanSupplierNames();
+
+    expect(result.after).toBe(1);
+    expect((await db.suppliers.toArray()).filter((s) => !s.hidden)).toHaveLength(1);
+  });
+
+  it("алиас, равный чистому имени, отбрасывается при переименовании", async () => {
+    await db.suppliers.bulkPut([supplier("x", "ГРИНФИТО ООО", { aliases: ["Гринфито"] })]);
+
+    const result = await cleanSupplierNames();
+
+    expect(result.renamed).toBe(1);
+    const [row] = await db.suppliers.toArray();
+    expect(row.name).toBe("Гринфито");
+    expect(row.aliases).toEqual([]);
+  });
+
+  it("архивные двойники переименовываются, но не воскресают", async () => {
+    await db.suppliers.bulkPut([
+      supplier("a", "ГРИНФИТО ООО", { hidden: true }),
+      supplier("b", "Гринфито", { hidden: true }),
+    ]);
+
+    const result = await cleanSupplierNames();
+
+    expect(result).toEqual({ before: 0, after: 0, renamed: 0, itemsTouched: 0, merged: [] });
+    const all = await db.suppliers.toArray();
+    expect(all.every((s) => s.hidden)).toBe(true);
+    expect(all.find((s) => s.id === "a")?.name).toBe("Гринфито");
+  });
+});

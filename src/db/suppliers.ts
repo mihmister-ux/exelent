@@ -1,8 +1,9 @@
 import { db } from "./db";
 import { isInStock, type ShelfItem, type Supplier } from "./types";
 import { planSupplierLinks, type SupplierLinkPlan } from "./supplier-links";
+import { planCleanup, type CleanResult } from "./supplier-cleanup";
 import { NO_SUPPLIER_LABEL, mergedAliases, normalizeSupplierName } from "@/domain/suppliers";
-import { cleanSupplierName, sameSpelling, supplierNameKey } from "@/domain/supplier-name";
+import { sameSpelling } from "@/domain/supplier-name";
 
 /**
  * Операции справочника поставщиков.
@@ -265,19 +266,7 @@ export async function archiveSupplier(id: string): Promise<void> {
   });
 }
 
-/** Что сделала очистка: сколько было, сколько стало и что именно изменилось. */
-export interface CleanResult {
-  /** Сколько записей было до очистки. */
-  before: number;
-  /** Сколько стало после объединения дублей. */
-  after: number;
-  /** Сколько записей справочника переименовано. */
-  renamed: number;
-  /** Сколько записей позиций переписано на чистое имя. */
-  itemsTouched: number;
-  /** Какие записи ушли в архив как дубли. */
-  merged: Array<{ from: string; into: string }>;
-}
+export type { CleanResult } from "./supplier-cleanup";
 
 /**
  * Приводит все имена поставщиков к ядру и схлопывает появившиеся дубли.
@@ -296,153 +285,23 @@ export interface CleanResult {
  *   4) остальные уводит в архив с чистым именем в алиасах: позиции и история
  *      остаются на месте, а старая форма написания продолжает находить запись.
  *
- * Одна транзакция на обе таблицы: упав на середине, очистка ничего не оставит
- * в половинчатом состоянии. Повторный запуск безопасен — он ничего не найдёт.
+ * Сами расчёты — в `planCleanup` (чистая функция, без базы). Здесь только
+ * транзакция: прочитать, посчитать, записать. Одна транзакция на обе таблицы:
+ * упав на середине, очистка ничего не оставит в половинчатом состоянии.
+ * Повторный запуск безопасен — он ничего не найдёт.
  */
 export async function cleanSupplierNames(): Promise<CleanResult> {
   return db.transaction("rw", db.items, db.suppliers, async () => {
     const suppliers = await db.suppliers.toArray();
     const items = await db.items.toArray();
-    const stamp = nowISO();
-    const before = suppliers.filter((supplier) => !supplier.hidden).length;
+    const plan = planCleanup(suppliers, items, nowISO());
 
-    // 1. Каждой записи — чистое имя и ключ, по которому ищем двойников.
-    const cleaned = suppliers.map((supplier) => {
-      const name = cleanSupplierName(supplier.name) || supplier.name;
-      return { supplier, name, key: supplierNameKey(name) };
-    });
-
-    // 2. Группируем по ключу. Порядок групп — по первой встрече, он же порядок
-    //    записей справочника, чтобы вкладки на экране не перетасовались.
-    const groups = new Map<string, typeof cleaned>();
-    for (const entry of cleaned) {
-      const list = groups.get(entry.key);
-      if (list) list.push(entry);
-      else groups.set(entry.key, [entry]);
-    }
-
-    // 3. Сколько позиций стоит за каждой записью: по ним выбираем главную.
-    const itemCounts = new Map<string, number>();
-    for (const item of items) {
-      const key = supplierNameKey(item.supplier);
-      itemCounts.set(key, (itemCounts.get(key) ?? 0) + 1);
-    }
-
-    const merged: Array<{ from: string; into: string }> = [];
-    const updates: Supplier[] = [];
-
-    for (const list of groups.values()) {
-      // Одиночную уже чистую запись не трогаем вовсе: иначе очистка «без
-      // изменений» переписывала бы updatedAt у всего справочника.
-      if (
-        list.length === 1 &&
-        list[0].name === list[0].supplier.name &&
-        list[0].supplier.aliases.every((alias) => !sameSpelling(alias, list[0].name))
-      ) {
-        continue;
-      }
-
-      // Главная — активная запись, чьё имя уже равно чистому: она и должна
-      // выжить, чтобы не потерять цвет и место во вкладках. Если такой нет —
-      // активная с наибольшим числом позиций, иначе просто первая.
-      const active = list.filter((entry) => !entry.supplier.hidden);
-      const pool = active.length > 0 ? active : list;
-      const alreadyClean = pool.filter((entry) => sameSpelling(entry.name, entry.supplier.name));
-      const primary =
-        (alreadyClean.length > 0 ? alreadyClean : pool)
-          .slice()
-          .sort(
-            (a, b) =>
-              (itemCounts.get(b.key) ?? 0) - (itemCounts.get(a.key) ?? 0) ||
-              b.supplier.aliases.length - a.supplier.aliases.length,
-          )[0];
-
-      for (const entry of list) {
-        if (entry.supplier.id === primary.supplier.id) continue;
-
-        // Архивные записи не «воскрешаем»: их архивировал человек. Единственное,
-        // что делаем — приводим имя к чистому, чтобы архив читался.
-        if (entry.supplier.hidden) {
-          if (entry.name !== entry.supplier.name) {
-            updates.push({ ...entry.supplier, name: entry.name, updatedAt: stamp });
-          }
-          continue;
-        }
-
-        // Активный двойник: фиксируем его для отчёта и уводим в архив.
-        if (!sameSpelling(entry.name, primary.name)) {
-          merged.push({ from: entry.supplier.name, into: primary.name });
-        }
-        updates.push({
-          ...entry.supplier,
-          name: entry.name,
-          aliases: [...new Set([...entry.supplier.aliases, entry.name])].filter(
-            (alias) => !sameSpelling(alias, primary.name),
-          ),
-          hidden: true,
-          updatedAt: stamp,
-        });
-      }
-
-      // Главная запись получает чистое имя и вбирает написания дублей.
-      const aliases = primary.supplier.aliases.slice();
-      for (const entry of list) {
-        if (entry.supplier.id === primary.supplier.id) continue;
-        aliases.push(entry.supplier.name, entry.name);
-      }
-
-      updates.push({
-        ...primary.supplier,
-        name: primary.name,
-        aliases: [...new Set(aliases)].filter((alias) => !sameSpelling(alias, primary.name)),
-        updatedAt: stamp,
-      });
-    }
-
-    // 4. Позиции: имя поставщика переписываем на чистое.
-    let itemsTouched = 0;
-    const changed: ShelfItem[] = [];
-    for (const item of items) {
-      const clean = cleanSupplierName(item.supplier);
-      // `!clean` — имя целиком из реквизитов; такое оставляем как есть, иначе
-      // позиция потеряет привязку к поставщику совсем.
-      if (!clean) continue;
-      // Сравниваем как написания, а не по символам: «Две  линии » и «Две линии»
-      // это одно имя, и трогать его незачем.
-      if (sameSpelling(clean, item.supplier)) continue;
-      itemsTouched += 1;
-      changed.push({ ...item, supplier: clean, updatedAt: stamp });
-    }
-
-    if (updates.length > 0) await db.suppliers.bulkPut(updates);
-
-    // Позиции пересобираем целиком и заново привязываем к справочнику:
-    // переименование или слияние должно отразиться и на supplierId.
-    const finalSuppliers = suppliers.map(
-      (supplier) => updates.find((update) => update.id === supplier.id) ?? supplier,
-    );
-    const changedById = new Map(changed.map((entry) => [entry.id, entry]));
-    const finalItems = items.map((item) => changedById.get(item.id) ?? item);
-    const plan = planSupplierLinks(finalItems, finalSuppliers, stamp);
-    if (plan.newSuppliers.length > 0) await db.suppliers.bulkPut(plan.newSuppliers);
+    // Записи и созданные привязкой справочники пишутся одним вызовом: для
+    // Dexie это тот же bulkPut, но порядок «сначала справочник, потом позиции»
+    // остаётся явным.
+    if (plan.supplierUpdates.length > 0) await db.suppliers.bulkPut(plan.supplierUpdates);
     await db.items.bulkPut(plan.items);
 
-    // После слияния активных записей стало меньше; архивные не считаем.
-    const after = (
-      await db.suppliers.toArray()
-    ).filter((supplier) => !supplier.hidden).length;
-
-    const renamed = updates.filter((supplier) => {
-      const was = suppliers.find((old) => old.id === supplier.id);
-      return was !== undefined && !supplier.hidden && was.name !== supplier.name;
-    }).length;
-
-    return {
-      before,
-      after,
-      renamed,
-      itemsTouched,
-      merged: merged.filter((entry) => !sameSpelling(entry.from, entry.into)),
-    };
+    return plan.result;
   });
 }
