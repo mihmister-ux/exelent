@@ -1,4 +1,5 @@
 import type { SheetGrid } from "@/lib/xlsx";
+import { mergeWrappedRows } from "@/lib/pdf-merge";
 
 /**
  * Чтение текстового PDF в ту же сетку, что даёт Excel.
@@ -361,102 +362,6 @@ function columnIndexFor(cell: PlacedCell, columns: ColumnSpan[]): number {
   return nearest;
 }
 
-/**
- * Колонки, в которых лежат «весовые» значения — суммы и количества.
- *
- * Нужны, чтобы отличить перенос строки внутри наименования от настоящей
- * следующей позиции: в каждой позиции цена и сумма заполнены, а в переносе
- * названия — пусты.
- *
- * Опираться на «первую числовую колонку» нельзя: это номер строки («№»),
- * он бывает заполнен не в каждой позиции и ломает сравнение. Поэтому берём
- * только колонки, где числа похожи на деньги или количество — есть разделитель
- * копеек, пробел-разделитель тысяч, либо значения достаточно крупные.
- */
-function valueColumns(rows: unknown[][]): number[] {
-  const scores = new Map<number, { filled: number; valuable: number }>();
-  for (const row of rows) {
-    row.forEach((cell, index) => {
-      if (cell === null || cell === undefined || String(cell).trim() === "") return;
-      const text = String(cell).trim();
-      if (!/^[\d\s.,-]+$/.test(text)) return;
-      const entry = scores.get(index) ?? { filled: 0, valuable: 0 };
-      entry.filled += 1;
-      // 430,00 · 8 600,00 · 1234 — деньги/количество. Голые «1», «2», «7»
-      // (нумерация строк и колонок) сюда не попадают.
-      const looksLikeValue = /[.,]\d{1,2}$/.test(text) || /\d[\s ]\d{3}/.test(text) || Number(text.replace(/[\s ]/g, "").replace(",", ".")) >= 100;
-      if (looksLikeValue) entry.valuable += 1;
-      scores.set(index, entry);
-    });
-  }
-  return [...scores.entries()]
-    .filter(([, s]) => s.filled >= 2 && s.valuable / s.filled >= 0.8)
-    .map(([index]) => index);
-}
-
-/**
- * Склеивает продолжения наименований с их позициями.
- *
- * В PDF длинное название переносится на вторую визуальную строку, и в сетке
- * это выглядит как отдельная строка: текст в колонке имени, значения же
- * (цена, сумма, количество) пустые. Без склейки «Конфеты шоколадные "Кедровое
- * пралине в» и «шоколаде" 140г» попадают в журнал как два разных товара.
- *
- * Два предохранителя, без которых склейка портит документ:
- *  1. Расстояние по вертикали. Заголовок таблицы тоже «текст без чисел», и
- *     без проверки шага он прилипал к строке реквизитов сверху, теряя колонки.
- *  2. Числовая строка (нумерация «1 2 3 4 5») продолжением не бывает.
- */
-function mergeWrappedRows(entries: Array<{ row: unknown[]; y: number }>): unknown[][] {
-  if (entries.length < 2) return entries.map((entry) => entry.row);
-
-  const rows = entries.map((entry) => entry.row);
-  const valuable = valueColumns(rows);
-  const gap = medianGap(entries);
-  if (valuable.length === 0 || gap === null) return rows;
-
-  const isEmpty = (value: unknown): boolean =>
-    value === null || value === undefined || String(value).trim() === "";
-
-  const merged: Array<{ row: unknown[]; y: number }> = [];
-  for (const entry of entries) {
-    const valuesFilled = valuable.filter((index) => !isEmpty(entry.row[index])).length;
-    const texts = entry.row.filter((cell) => !isEmpty(cell)).map((cell) => String(cell).trim());
-    const hasText = texts.some((text) => !/^[\d\s.,-]+$/.test(text));
-    // Строка целиком из чисел — это нумерация, а не перенос названия.
-    const allNumeric = texts.length > 0 && texts.every((text) => /^[\d\s.,-]+$/.test(text));
-
-    const previous = merged[merged.length - 1];
-    const adjacent = previous !== undefined && entry.y - previous.y <= gap * 1.6;
-
-    if (previous && adjacent && hasText && !allNumeric && valuesFilled === 0) {
-      entry.row.forEach((cell, index) => {
-        if (isEmpty(cell)) return;
-        previous.row[index] = isEmpty(previous.row[index])
-          ? cell
-          : `${String(previous.row[index])} ${String(cell)}`;
-      });
-      continue;
-    }
-    merged.push({ row: [...entry.row], y: entry.y });
-  }
-  return merged.map((entry) => entry.row);
-}
-
-/**
- * Типичный шаг между соседними строками текста — медиана, а не среднее:
- * несколько крупных разрывов (между шапкой и таблицей) не должны его раздуть.
- */
-function medianGap(entries: Array<{ y: number }>): number | null {
-  const gaps: number[] = [];
-  for (let index = 1; index < entries.length; index += 1) {
-    const gap = entries[index].y - entries[index - 1].y;
-    if (gap > 0.5) gaps.push(gap);
-  }
-  if (gaps.length === 0) return null;
-  gaps.sort((a, b) => a - b);
-  return gaps[Math.floor(gaps.length / 2)];
-}
 
 function pageItems(items: unknown[]): PdfTextItem[] {
   const result: PdfTextItem[] = [];
