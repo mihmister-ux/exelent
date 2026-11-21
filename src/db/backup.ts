@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { parseBackup } from "./backup-parse";
 import type { ShelfItem, SettingRow, Supplier } from "./types";
 
 /**
@@ -48,25 +49,8 @@ export interface RestoreResult {
  * Это НЕ merge — восстанавливается ровно то, что в копии.
  */
 export async function restoreBackup(json: string): Promise<RestoreResult> {
-  let data: unknown;
-  try {
-    data = JSON.parse(json);
-  } catch {
-    throw new Error("Не удалось разобрать JSON: файл повреждён или это не копия");
-  }
-
-  const backup = data as Record<string, unknown>;
-  if (backup.version !== 1) {
-    throw new Error(`Неизвестный формат копии (ожидалась версия 1, получена ${String(backup.version ?? "—")})`);
-  }
-
-  const items = Array.isArray(backup.items) ? (backup.items as ShelfItem[]) : [];
-  const settings = Array.isArray(backup.settings) ? (backup.settings as SettingRow[]) : [];
-  const suppliers = Array.isArray(backup.suppliers) ? (backup.suppliers as Supplier[]) : [];
-
-  if (items.length === 0 && suppliers.length === 0) {
-    throw new Error("Копия пуста: в ней нет ни позиций, ни поставщиков");
-  }
+  // Разбор файла — в backup-parse.ts: это чужие данные, их проверяют до базы.
+  const { items, settings, suppliers } = parseBackup(json);
 
   return db.transaction("rw", db.items, db.settings, db.suppliers, async () => {
     await db.items.clear();
