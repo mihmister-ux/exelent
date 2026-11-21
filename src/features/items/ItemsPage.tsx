@@ -128,7 +128,7 @@ export default function ItemsPage() {
                 <div className="flex min-w-0 flex-1 flex-col gap-1 pl-3">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <SupplierBadge supplier={item.supplier} />
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-base font-semibold whitespace-nowrap text-muted-foreground">
                       годен до {formatRu(item.expiresAt)}
                     </span>
                     {/*
@@ -138,7 +138,7 @@ export default function ItemsPage() {
                     */}
                     <span
                       className={cn(
-                        "text-xs",
+                        "text-base font-semibold whitespace-nowrap",
                         receivedMissing ? "text-muted-foreground/70 italic" : "text-muted-foreground",
                       )}
                     >

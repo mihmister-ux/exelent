@@ -95,7 +95,9 @@ export function ItemCard({ item, expiry, onEdit }: ItemCardProps) {
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Цвет — для быстрого сканирования, название — чтобы не запоминать. */}
           <SupplierBadge supplier={item.supplier} />
-          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+          {/* Даты — главное, что сканируют глазами в журнале, поэтому крупнее
+              названия: 16 px и полужирный вместо 12 px. */}
+          <span className="font-mono text-base font-semibold tabular-nums whitespace-nowrap text-muted-foreground">
             до {formatRu(item.expiresAt)}
           </span>
           {/*
@@ -104,7 +106,7 @@ export function ItemCard({ item, expiry, onEdit }: ItemCardProps) {
           */}
           <span
             className={cn(
-              "font-mono text-xs tabular-nums",
+              "font-mono text-base font-semibold tabular-nums whitespace-nowrap",
               receivedMissing ? "text-muted-foreground/70 italic" : "text-muted-foreground",
             )}
           >
