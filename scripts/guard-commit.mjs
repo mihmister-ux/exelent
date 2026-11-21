@@ -33,6 +33,7 @@ function violation(p, size) {
   if (p === 'dist' || p.startsWith('dist/') || p.includes('/dist/')) return 'build output (dist/)';
   if (p === 'node_modules' || p.startsWith('node_modules/') || p.includes('/node_modules/')) return 'dependencies (node_modules/)';
   if (p === 'reports/video' || p.startsWith('reports/video/') || p.includes('/reports/video/')) return 'heavy media (reports/video/)';
+  if (p === 'Брифы' || p.startsWith('Брифы/') || p.includes('/Брифы/')) return 'project memory (Брифы/)';
   if (size !== null && size > MAX_BYTES) return `file over 10 MB (${(size / 1024 / 1024).toFixed(1)} MB)`;
   return null;
 }

@@ -60,6 +60,8 @@ function violation(file) {
   if (p.startsWith("dist/") || p.includes("/dist/")) return "папка dist/";
   if (p.startsWith("node_modules/") || p.includes("/node_modules/")) return "папка node_modules/";
   if (p.startsWith("reports/video/") || p.includes("/reports/video/")) return "тяжёлые файлы reports/video/";
+  // Память агента — не публичный код. Даже через `git add -f` в индекс не пускаем.
+  if (p === "Брифы" || p.startsWith("Брифы/") || p.includes("/Брифы/")) return "файлы памяти Брифы/";
   const size = sizeOf(file);
   if (size !== null && size > MAX_BYTES) {
     return `файл больше 10 МБ (${(size / 1024 / 1024).toFixed(1)} МБ)`;

@@ -2,7 +2,8 @@ name: Guard - no junk in commits
 
 # Server-side twin of scripts/guard-staged.mjs (the local pre-commit hook).
 # Keep the rule list in sync with that file:
-#   *.bak, .env* (except .env.example), dist/, node_modules/, reports/video/, > 10 MB.
+#   *.bak, .env* (except .env.example), dist/, node_modules/, reports/video/,
+#   Брифы/ (agent memory - never public), > 10 MB.
 # Runs on push to main and on pull_request; never modifies the repository.
 on:
   push:
