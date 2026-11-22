@@ -1,0 +1,561 @@
+[
+  {
+    "sheet": 1,
+    "usedMm": 129.3,
+    "items": [
+      {
+        "kind": "head",
+        "title": "Первые блюда"
+      },
+      {
+        "kind": "card",
+        "num": 50,
+        "mm": 102.22
+      }
+    ]
+  },
+  {
+    "sheet": 2,
+    "usedMm": 205.4,
+    "items": [
+      {
+        "kind": "head",
+        "title": "Вторые блюда и закуски"
+      },
+      {
+        "kind": "card",
+        "num": 14,
+        "mm": 87.85
+      },
+      {
+        "kind": "card",
+        "num": 15,
+        "mm": 86.48
+      }
+    ]
+  },
+  {
+    "sheet": 3,
+    "usedMm": 265.3,
+    "items": [
+      {
+        "kind": "card",
+        "num": 16,
+        "mm": 63.81
+      },
+      {
+        "kind": "card",
+        "num": 17,
+        "mm": 130.83
+      },
+      {
+        "kind": "card",
+        "num": 18,
+        "mm": 58.62
+      }
+    ]
+  },
+  {
+    "sheet": 4,
+    "usedMm": 172.5,
+    "items": [
+      {
+        "kind": "card",
+        "num": 22,
+        "mm": 100.68
+      },
+      {
+        "kind": "card",
+        "num": 23,
+        "mm": 63.81
+      }
+    ]
+  },
+  {
+    "sheet": 5,
+    "usedMm": 201.6,
+    "items": [
+      {
+        "kind": "card",
+        "num": 28,
+        "mm": 91.15
+      },
+      {
+        "kind": "card",
+        "num": 33,
+        "mm": 102.43
+      }
+    ]
+  },
+  {
+    "sheet": 6,
+    "usedMm": 235.5,
+    "items": [
+      {
+        "kind": "card",
+        "num": 34,
+        "mm": 87.85
+      },
+      {
+        "kind": "card",
+        "num": 40,
+        "mm": 77.01
+      },
+      {
+        "kind": "card",
+        "num": 60,
+        "mm": 58.62
+      }
+    ]
+  },
+  {
+    "sheet": 7,
+    "usedMm": 265.2,
+    "items": [
+      {
+        "kind": "card",
+        "num": 62,
+        "mm": 107.16
+      },
+      {
+        "kind": "card",
+        "num": 64,
+        "mm": 69
+      },
+      {
+        "kind": "card",
+        "num": 67,
+        "mm": 77.01
+      }
+    ]
+  },
+  {
+    "sheet": 8,
+    "usedMm": 99.4,
+    "items": [
+      {
+        "kind": "card",
+        "num": 73,
+        "mm": 95.39
+      }
+    ]
+  },
+  {
+    "sheet": 9,
+    "usedMm": 217.9,
+    "items": [
+      {
+        "kind": "head",
+        "title": "Десерты и выпечка"
+      },
+      {
+        "kind": "card",
+        "num": 1,
+        "mm": 111.2
+      },
+      {
+        "kind": "card",
+        "num": 2,
+        "mm": 75.58
+      }
+    ]
+  },
+  {
+    "sheet": 10,
+    "usedMm": 216.4,
+    "items": [
+      {
+        "kind": "card",
+        "num": 3,
+        "mm": 88.23
+      },
+      {
+        "kind": "card",
+        "num": 4,
+        "mm": 58.08
+      },
+      {
+        "kind": "card",
+        "num": 5,
+        "mm": 58.08
+      }
+    ]
+  },
+  {
+    "sheet": 11,
+    "usedMm": 172.3,
+    "items": [
+      {
+        "kind": "card",
+        "num": 6,
+        "mm": 76.28
+      },
+      {
+        "kind": "card",
+        "num": 7,
+        "mm": 88.06
+      }
+    ]
+  },
+  {
+    "sheet": 12,
+    "usedMm": 231.1,
+    "items": [
+      {
+        "kind": "card",
+        "num": 8,
+        "mm": 174.86
+      },
+      {
+        "kind": "card",
+        "num": 9,
+        "mm": 48.25
+      }
+    ]
+  },
+  {
+    "sheet": 13,
+    "usedMm": 263.7,
+    "items": [
+      {
+        "kind": "card",
+        "num": 11,
+        "mm": 67.54
+      },
+      {
+        "kind": "card",
+        "num": 12,
+        "mm": 107.16
+      },
+      {
+        "kind": "card",
+        "num": 13,
+        "mm": 77.01
+      }
+    ]
+  },
+  {
+    "sheet": 14,
+    "usedMm": 198.3,
+    "items": [
+      {
+        "kind": "card",
+        "num": 19,
+        "mm": 72.28
+      },
+      {
+        "kind": "card",
+        "num": 20,
+        "mm": 118
+      }
+    ]
+  },
+  {
+    "sheet": 15,
+    "usedMm": 237.5,
+    "items": [
+      {
+        "kind": "card",
+        "num": 21,
+        "mm": 69.7
+      },
+      {
+        "kind": "card",
+        "num": 24,
+        "mm": 58.08
+      },
+      {
+        "kind": "card",
+        "num": 25,
+        "mm": 97.69
+      }
+    ]
+  },
+  {
+    "sheet": 16,
+    "usedMm": 204.8,
+    "items": [
+      {
+        "kind": "card",
+        "num": 26,
+        "mm": 62.81
+      },
+      {
+        "kind": "card",
+        "num": 27,
+        "mm": 48.25
+      },
+      {
+        "kind": "card",
+        "num": 30,
+        "mm": 81.74
+      }
+    ]
+  },
+  {
+    "sheet": 17,
+    "usedMm": 238.4,
+    "items": [
+      {
+        "kind": "card",
+        "num": 31,
+        "mm": 85.26
+      },
+      {
+        "kind": "card",
+        "num": 32,
+        "mm": 67.54
+      },
+      {
+        "kind": "card",
+        "num": 35,
+        "mm": 73.64
+      }
+    ]
+  },
+  {
+    "sheet": 18,
+    "usedMm": 133.6,
+    "items": [
+      {
+        "kind": "card",
+        "num": 36,
+        "mm": 62.81
+      },
+      {
+        "kind": "card",
+        "num": 38,
+        "mm": 62.81
+      }
+    ]
+  },
+  {
+    "sheet": 19,
+    "usedMm": 244.2,
+    "items": [
+      {
+        "kind": "card",
+        "num": 39,
+        "mm": 146.4
+      },
+      {
+        "kind": "card",
+        "num": 41,
+        "mm": 89.75
+      }
+    ]
+  },
+  {
+    "sheet": 20,
+    "usedMm": 234.3,
+    "items": [
+      {
+        "kind": "card",
+        "num": 42,
+        "mm": 58.37
+      },
+      {
+        "kind": "card",
+        "num": 43,
+        "mm": 47.3
+      },
+      {
+        "kind": "card",
+        "num": 47,
+        "mm": 116.63
+      }
+    ]
+  },
+  {
+    "sheet": 21,
+    "usedMm": 259.6,
+    "items": [
+      {
+        "kind": "card",
+        "num": 49,
+        "mm": 62.81
+      },
+      {
+        "kind": "card",
+        "num": 51,
+        "mm": 101.28
+      },
+      {
+        "kind": "card",
+        "num": 53,
+        "mm": 83.49
+      }
+    ]
+  },
+  {
+    "sheet": 22,
+    "usedMm": 230.4,
+    "items": [
+      {
+        "kind": "card",
+        "num": 54,
+        "mm": 62.81
+      },
+      {
+        "kind": "card",
+        "num": 56,
+        "mm": 83.33
+      },
+      {
+        "kind": "card",
+        "num": 57,
+        "mm": 72.28
+      }
+    ]
+  },
+  {
+    "sheet": 23,
+    "usedMm": 176.2,
+    "items": [
+      {
+        "kind": "card",
+        "num": 58,
+        "mm": 77.01
+      },
+      {
+        "kind": "card",
+        "num": 59,
+        "mm": 91.21
+      }
+    ]
+  },
+  {
+    "sheet": 24,
+    "usedMm": 228.4,
+    "items": [
+      {
+        "kind": "card",
+        "num": 63,
+        "mm": 100.28
+      },
+      {
+        "kind": "card",
+        "num": 65,
+        "mm": 48.61
+      },
+      {
+        "kind": "card",
+        "num": 66,
+        "mm": 67.54
+      }
+    ]
+  },
+  {
+    "sheet": 25,
+    "usedMm": 245.3,
+    "items": [
+      {
+        "kind": "card",
+        "num": 68,
+        "mm": 103.36
+      },
+      {
+        "kind": "card",
+        "num": 69,
+        "mm": 57.68
+      },
+      {
+        "kind": "card",
+        "num": 70,
+        "mm": 72.28
+      }
+    ]
+  },
+  {
+    "sheet": 26,
+    "usedMm": 127.9,
+    "items": [
+      {
+        "kind": "card",
+        "num": 71,
+        "mm": 58.08
+      },
+      {
+        "kind": "card",
+        "num": 72,
+        "mm": 61.82
+      }
+    ]
+  },
+  {
+    "sheet": 27,
+    "usedMm": 235.9,
+    "items": [
+      {
+        "kind": "head",
+        "title": "Напитки и смузи"
+      },
+      {
+        "kind": "card",
+        "num": 45,
+        "mm": 43.88
+      },
+      {
+        "kind": "card",
+        "num": 48,
+        "mm": 48.61
+      },
+      {
+        "kind": "card",
+        "num": 52,
+        "mm": 53.34
+      },
+      {
+        "kind": "card",
+        "num": 55,
+        "mm": 51.04
+      }
+    ]
+  },
+  {
+    "sheet": 28,
+    "usedMm": 261,
+    "items": [
+      {
+        "kind": "head",
+        "title": "Соусы, пасты и заготовки"
+      },
+      {
+        "kind": "card",
+        "num": 10,
+        "mm": 70.4
+      },
+      {
+        "kind": "card",
+        "num": 29,
+        "mm": 102.22
+      },
+      {
+        "kind": "card",
+        "num": 37,
+        "mm": 53.34
+      }
+    ]
+  },
+  {
+    "sheet": 29,
+    "usedMm": 205.1,
+    "items": [
+      {
+        "kind": "card",
+        "num": 44,
+        "mm": 78.6
+      },
+      {
+        "kind": "card",
+        "num": 46,
+        "mm": 40.66
+      },
+      {
+        "kind": "card",
+        "num": 61,
+        "mm": 73.89
+      }
+    ]
+  }
+]

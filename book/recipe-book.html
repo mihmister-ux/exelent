@@ -1,0 +1,1535 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>РЕЦЕПТЫ · домашняя кухня</title>
+<style>
+  @page { size: A4; margin: 15mm; }
+  @page :first { margin: 15mm; }
+
+  :root {
+    --ink: #221f1b;
+    --muted: #6f665c;
+    --hair: #cfc6b8;
+    --accent: #a9553a;
+    --tint: #f6f2ea;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: Constantia, Georgia, "Times New Roman", serif;
+    font-size: 11.5pt;          /* текст 11.5pt — в рамке 11–12pt */
+    line-height: 1.28;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  h1, h2, h3 { margin: 0; font-weight: 700; }
+
+  /* ── титул ───────────────────────────────────────────── */
+  .cover { height: 249mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover-kicker { font-family: "Segoe UI", sans-serif; font-size: 10pt; letter-spacing: .22em;
+                  text-transform: uppercase; color: var(--muted); margin: 0 0 6mm; }
+  .cover h1 { font-family: Georgia, serif; font-size: 54pt; line-height: 1; letter-spacing: .02em; }
+  .cover-rule { width: 60mm; height: 1.2mm; background: var(--accent); margin: 8mm 0; }
+  .cover-sub { font-size: 13pt; font-style: italic; color: var(--ink); max-width: 120mm; }
+  .cover-meta { margin-top: 14mm; font-family: "Segoe UI", sans-serif; font-size: 9pt; color: var(--muted); }
+
+  /* ── оглавление ──────────────────────────────────────── */
+  .contents { break-before: page; }
+  .contents h2 { font-family: Georgia, serif; font-size: 26pt; margin-bottom: 2mm; }
+  .contents .lead { font-size: 11pt; font-style: italic; color: var(--muted); margin: 0 0 8mm; }
+  ul.toc { list-style: none; margin: 0; padding: 0; }
+  ul.toc li { display: flex; align-items: baseline; gap: 3mm; padding: 3.2mm 0;
+              border-bottom: .3mm solid var(--hair); font-size: 12pt; }
+  .toc-code { font-family: "Segoe UI", sans-serif; font-size: 9pt; font-weight: 700;
+              color: var(--accent); width: 8mm; }
+  .toc-title { font-weight: 700; }
+  .toc-dots { flex: 1; border-bottom: .3mm dotted var(--hair); }
+  .toc-num { font-family: "Segoe UI", sans-serif; font-size: 10pt; color: var(--muted); }
+
+  /* ── лист = ровно одна страница A4 (раскладка посчитана заранее) ── */
+  .sheet {
+    break-before: page;
+    /* Высота НЕ задаётся вообще — ни height, ни min-height. Лист занимает
+       столько, сколько занимает содержимое, поэтому текст физически не может
+       вылезти за свой лист и наложиться на соседний: переполнение просто
+       уедет на следующий лист. Новую страницу даёт break-before, а не высота.
+       (min-height:267mm пробовал — он равен полосе печати ровно, Chrome
+       видит бокс на самой границе и выталкивает последнюю карточку: +1 стр.) */
+    height: auto;
+    display: block;          /* не flex: иначе карточки сжимаются и текст режется */
+    overflow: visible;
+  }
+  .sheet:first-child { break-before: auto; }
+  .sheet .card:last-child { margin-bottom: 0; }
+  .sheet .section-head { break-after: avoid; }
+
+  /* ── раздел ──────────────────────────────────────────── */
+  .section-head { border-left: 2mm solid var(--accent); padding: 0 0 0 5mm; margin-bottom: 5mm; }
+  .section-kicker { font-family: "Segoe UI", sans-serif; font-size: 9pt; font-weight: 700;
+                    letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin: 0; }
+  .section-title { font-family: Georgia, serif; font-size: 16pt; margin: 1.5mm 0 0; }  /* заголовок 16pt */
+  .section-sub { font-family: "Segoe UI", sans-serif; font-size: 9.5pt; color: var(--muted); margin: 1mm 0 0; }
+
+  /* ── карточка: не рвётся между страницами ────────────── */
+  .card {
+    break-inside: avoid; page-break-inside: avoid;
+    height: auto; min-height: 0;          /* высота по контенту, без капкана */
+    overflow: visible;                    /* текст не режется и не наезжает */
+    margin: 0 0 4mm;                      /* между карточками < 0.5 см */
+    padding: 2.6mm 3.4mm 2.8mm;
+    background: var(--tint);
+    border-left: 1.2mm solid var(--accent);
+  }
+  .card-head { display: flex; align-items: baseline; gap: 3mm;
+               border-bottom: .3mm solid var(--hair); padding-bottom: 1.4mm; margin-bottom: 2mm; }
+  .num { font-family: "Segoe UI", sans-serif; font-size: 9.5pt; font-weight: 700; color: var(--accent); }
+  .card-title { font-size: 14pt; flex: 1; }   /* заголовок карточки 14pt */
+  .meta { font-family: "Segoe UI", sans-serif; font-size: 9pt; color: var(--muted); white-space: nowrap; }
+  .card-body { display: grid; grid-template-columns: 58mm 1fr; gap: 5mm; }
+  .col-head { font-family: "Segoe UI", sans-serif; font-size: 8.5pt; font-weight: 700;
+              letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 0 0 1mm; }
+  .ing-label { font-size: 10pt; font-weight: 700; color: var(--muted); margin: 1.2mm 0 .4mm; }
+  .ing-list { list-style: none; margin: 0; padding: 0; }
+  .ing-list li { font-size: 11pt; line-height: 1.22; padding-left: 3.4mm; text-indent: -3.4mm; margin-bottom: 0; }
+  .ing-list li::before { content: "· "; color: var(--accent); font-weight: 700; }
+  ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+  ol.steps li { font-size: 11.5pt; line-height: 1.28; padding-left: 5.6mm; text-indent: -5.6mm;
+                margin-bottom: .7mm; }
+  ol.steps li::before { counter-increment: s; content: counter(s) ". "; color: var(--accent); font-weight: 700; }
+  .tip, .warn { font-size: 10pt; line-height: 1.26; font-style: italic; margin: 1.2mm 0 0;
+                padding-left: 3mm; border-left: .8mm solid var(--accent); color: var(--muted); }
+  .warn { border-left-color: #b07a3c; color: #7a5326; }
+  .empty { font-size: 11pt; font-style: italic; color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<section class="cover">
+  <p class="cover-kicker">Домашняя кулинарная коллекция</p>
+  <h1>РЕЦЕПТЫ</h1>
+  <div class="cover-rule"></div>
+  <p class="cover-sub">73 рецепта: первые блюда, вторые, десерты, напитки и заготовки</p>
+  <p class="cover-meta">Собрано из архива: рецепты.md (№9–73) и РЕЦЕПТ 1.docx (№1–8)</p>
+</section>
+
+<section class="contents">
+  <h2>Содержание</h2>
+  <p class="lead">Карточка устроена одинаково: слева состав, справа приготовление. Карточки не разрываются между страницами.</p>
+  <ul class="toc"><li><span class="toc-code">I</span>
+    <span class="toc-title">Первые блюда</span>
+    <span class="toc-dots"></span>
+    <span class="toc-num" data-toc="first">—</span></li><li><span class="toc-code">II</span>
+    <span class="toc-title">Вторые блюда и закуски</span>
+    <span class="toc-dots"></span>
+    <span class="toc-num" data-toc="second">—</span></li><li><span class="toc-code">III</span>
+    <span class="toc-title">Десерты и выпечка</span>
+    <span class="toc-dots"></span>
+    <span class="toc-num" data-toc="dessert">—</span></li><li><span class="toc-code">IV</span>
+    <span class="toc-title">Напитки и смузи</span>
+    <span class="toc-dots"></span>
+    <span class="toc-num" data-toc="drinks">—</span></li><li><span class="toc-code">V</span>
+    <span class="toc-title">Соусы, пасты и заготовки</span>
+    <span class="toc-dots"></span>
+    <span class="toc-num" data-toc="pantry">—</span></li></ul>
+</section>
+
+<section class="sheet" data-page="1">
+<div class="section-head">
+    <p class="section-kicker">Раздел I</p>
+    <h2 class="section-title">Первые блюда</h2>
+    <p class="section-sub">1 рецепт</p>
+  </div>
+<article class="card" data-num="50">
+  <header class="card-head">
+    <span class="num">№ 50</span>
+    <h3 class="card-title">КРЕМ-СУП из запечённых томатов, моркови и чеснока</h3>
+    <span class="meta">~45 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Томаты черри или сливовидные — 400–420 г</li><li>Морковь средняя — 4 шт. (~350 г)</li><li>Чеснок — 1 головка</li><li>Оливковое масло extra virgin — 2–3 ст. л</li><li>Горячая вода или овощной бульон — по вкусу (для регулировки густоты)</li><li>Лимонный сок или белый винный уксус — 1–2 ч. л. (по желанию)</li><li>Соль, свежемолотый чёрный перец — по вкусу</li><li>Сливки или кокосовое молоко, свежая зелень — для подачи</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Разогреть духовку до 190–200 °C в режиме «верх-низ».</li><li>Морковь нарезать крупными кусочками, томаты проколоть ножом в нескольких местах, головку чеснока оставить целой.</li><li>Выложить овощи в жаропрочную форму, полить оливковым маслом, посолить и поперчить. Запекать около 30 минут, ориентируясь на мягкость моркови.</li><li>Достать чеснок, слегка остудить и выдавить запечённые зубчики из шелухи. Переложить их вместе с томатами и морковью в чашу блендера.</li><li>Влить горячую воду или бульон и измельчить до абсолютно гладкой бархатистой консистенции. В конце по желанию добавить лимонный сок или уксус.</li><li>Подавать, украсив сливками или кокосовым молоком и свежей зеленью.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="2">
+<div class="section-head">
+    <p class="section-kicker">Раздел II</p>
+    <h2 class="section-title">Вторые блюда и закуски</h2>
+    <p class="section-sub">16 рецептов</p>
+  </div>
+<article class="card" data-num="14">
+  <header class="card-head">
+    <span class="num">№ 14</span>
+    <h3 class="card-title">САЛАТ со свёклой и гранатом</h3>
+    <span class="meta">10 минут (из готовой свёклы)</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Свёкла (запечённая или отварная) — 300 г</li><li>Зёрна граната — по вкусу</li><li>Красный лук — 1/2 шт</li><li>Грецкие орехи — 50 г</li><li>Зелень петрушки — по вкусу</li></ul><p class="ing-label">Для заправки</p><ul class="ing-list"><li>оливковое масло — 3 ст. л</li><li>зернистая горчица — 1 ч. л</li><li>лимонный сок — 1 ч. л</li><li>чеснок — 1/2 зубчика</li><li>прованские травы — 1 ч. л</li><li>соль и чёрный молотый перец — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Нарезать свёклу и красный лук, измельчить орехи и зелень, добавить зёрна граната.</li><li>Смешать все ингредиенты для заправки, полить салат и перемешать.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте нет текста сборки</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="15">
+  <header class="card-head">
+    <span class="num">№ 15</span>
+    <h3 class="card-title">НУТОВЫЕ блинчики / оладьи с зеленью и овощами</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Нутовая мука — 70 г (около 4–5 ст. л.)</li><li>Вода — около 100 мл</li><li>Кокосовое молоко — около 50 мл</li><li>Зелень (укроп, петрушка, зелёный лук) — большой пучок</li><li>Овощи (перец, кабачок — мелко порезанные) — по желанию</li><li>Соль, специи (чёрный перец, карри, куркума, паприка и др.) — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Смешать нутовую муку, воду, кокосовое молоко, соль и специи до однородного теста.</li><li>Добавить мелко нарезанную зелень и овощи, перемешать.</li><li>Обжарить на сковороде с двух сторон до румяной корочки.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте только состав</p>
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="3">
+<article class="card" data-num="16">
+  <header class="card-head">
+    <span class="num">№ 16</span>
+    <h3 class="card-title">КОТЛЕТЫ из горбуши и кабачка</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Горбуша в собственном соку (консервы) — 200 г</li><li>Кабачок (отжатый) — 200 г</li><li>Сыр — 80 г</li><li>Яйцо — 1 шт</li><li>Мука — 3 ст. л</li><li>Соль, перец — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Размять консервированную горбушу вилкой, добавить отжатый натертый кабачок, тертый сыр, яйцо, муку, соль и перец.</li><li>Тщательно перемешать до однородности и сформировать котлеты.</li><li>Обжарить на сковороде с двух сторон до золотистой корочки. Подавать со сметаной или греческим йогуртом.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="17">
+  <header class="card-head">
+    <span class="num">№ 17</span>
+    <h3 class="card-title">КУРИНАЯ грудка в медово-чесночном соусе с картофелем</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <p class="ing-label">Для курицы и соуса</p><ul class="ing-list"><li>куриное филе (грудка) — 700 г</li><li>мука — 200 г</li><li>сливочное масло — 80 г (40 г + 40 г)</li><li>растительное масло — 20 мл</li><li>мёд — 50 г</li><li>соевый соус — 60 мл</li><li>яблочный уксус — 15 мл</li><li>чеснок — 7 г</li><li>зелёный лук — 10 г</li><li>соль — 4 г</li><li>чёрный перец — 2 г</li></ul><p class="ing-label">Дополнительно (для гарнира)</p><ul class="ing-list"><li>картофель — 400 г</li><li>вода — 1 л</li><li>сливки — 150 г</li><li>сливочное масло — 30 г</li><li>чеснок — 10 г</li><li>мускатный орех — 3 г</li><li>сушёный лук — 2 г</li><li>соль — 2 г</li><li>чёрный перец — 1 г</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте не описан процесс сборки</p><p class="warn"><b>Уточнить.</b> Подробные шаги приготовления отсутствуют в тексте скриншота</p><p class="warn"><b>Уточнить.</b> Шаги приготовления в исходнике отсутствуют — приведён только состав</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="18">
+  <header class="card-head">
+    <span class="num">№ 18</span>
+    <h3 class="card-title">ДОМАШНИЙ плавленый сыр с ветчиной</h3>
+    <span class="meta">~15 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Творог 9% — 500 г</li><li>Яйца — 2 шт</li><li>Сливочное масло — 100 г</li><li>Соль — 0,5 ч. л</li><li>Лимонная кислота — 1/3 ч. л</li><li>Сода — 1 ч. л</li><li>Ветчина — по желанию</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Соединить творог, яйца, сливочное масло, соль, лимонную кислоту и соду, пробить блендером до однородности.</li><li>Поставить массу на небольшой огонь и варить, постоянно помешивая, 8–10 минут до расплавления.</li><li>Добавить мелко нарезанную ветчину, перемешать, перелить в форму и остудить.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="4">
+<article class="card" data-num="22">
+  <header class="card-head">
+    <span class="num">№ 22</span>
+    <h3 class="card-title">КАДИ-ЧА (баклажаны с мясом)</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Баклажаны — 3 шт. (1 кг)</li><li>Говядина — 300 г</li><li>Болгарский перец — 2 шт. (100 г)</li><li>Помидоры — 2 шт</li><li>Лук репчатый — 1 шт</li><li>Стручковый острый перец — 2 шт. (по желанию)</li><li>Чеснок — 6 зубчиков</li><li>Соевый соус — 2 ст. л</li><li>Масло растительное — 60–70 мл</li><li>Соль — 1 ст. л</li><li>Молотый кориандр — 1 ч. л</li><li>Чёрный перец, острый молотый перец — по вкусу</li><li>Кинза — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Баклажаны нарезать, посолить (1 ст. л.), оставить пустить сок, затем отжать.</li><li>Нарезать говядину, лук, помидоры, болгарский и острый перец.</li><li>Обжарить мясо и овощи на растительном масле, добавить баклажаны, соевый соус, кориандр и перец, довести до готовности.</li><li>В конце добавить измельчённый чеснок и рубленую кинзу.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте не описаны шаги обжарки</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="23">
+  <header class="card-head">
+    <span class="num">№ 23</span>
+    <h3 class="card-title">КАБАЧКОВЫЕ ньокки</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Кабачок — 300–400 г</li><li>Мука — ~300–400 г (примерно 1:1 с кабачком, добавлять постепенно до нужной консистенции)</li><li>Соль — 0,5 ч. л</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Кабачок нарезать и пробить блендером до однородности.</li><li>Добавить соль и постепенно всыпать муку, замесить мягкое тесто.</li><li>Обвалять тесто в муке, сформировать колбаску и нарезать на небольшие кусочки (ньокки). Убрать в морозилку (или сразу отварить в кипящей подсоленной воде).</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="5">
+<article class="card" data-num="28">
+  <header class="card-head">
+    <span class="num">№ 28</span>
+    <h3 class="card-title">КУРИНЫЕ котлеты с кабачком</h3>
+    <span class="meta">~50 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Куриный фарш — 1 кг</li><li>Кабачок тёртый — 250 г</li><li>Лук репчатый — 200 г</li><li>Болгарский перец — 1 шт</li><li>Манка — 2 ст. л. (в фарш)</li><li>Соль — 10 г</li><li>Чёрный перец — по вкусу</li></ul><p class="ing-label">Для панировки</p><ul class="ing-list"><li>манка — 100 г</li><li>мука — 100 г</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Натереть кабачок на крупной тёрке, при необходимости слить лишнюю жидкость. Лук обжарить, болгарский перец мелко нарезать.</li><li>Соединить фарш, кабачок, обжаренный лук, перец, соль, чёрный перец и 2 ст. л. манки. Хорошо вымесить и оставить на 20 минут для стабилизации массы.</li><li>Сформировать котлеты, обвалять каждую в смеси муки и манки (1:1).</li><li>Обжарить на небольшом огне до румяной корочки с двух сторон.</li><li>Переложить котлеты на противень и довести до готовности в духовке при 180 °C около 15 минут.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="33">
+  <header class="card-head">
+    <span class="num">№ 33</span>
+    <h3 class="card-title">ВАФЛИ из красной чечевицы с намазкой из тунца</h3>
+    <span class="meta">4</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <p class="ing-label">Для вафель</p><ul class="ing-list"><li>красная чечевица — 250 г</li><li>вода — ~100 мл</li><li>яйцо — 1 шт</li><li>чеснок — 1 зубчик</li><li>свежая зелень (петрушка/кинза) — небольшой пучок</li><li>соль — 1 ч. л</li><li>острый перец — 1/4 ч. л. (по желанию)</li></ul><p class="ing-label">Для намазки</p><ul class="ing-list"><li>тунец в собственном соку — 140 г (нетто)</li><li>греческий йогурт — 100 г</li><li>лимон — ~50 г</li><li>красный лук — 50 г</li><li>свежий укроп — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Замочить красную чечевицу, затем слить воду и пробить блендером с яйцом, 100 мл воды, чесноком, зеленью, солью и перцем до однородного теста.</li><li>Выпекать вафли в разогретой вафельнице до готовности.</li><li>Для намазки размять тунец вилкой, добавить мелко нарезанный красный лук, укроп, йогурт и сок лимона, перемешать. Выложить намазку на готовые вафли.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="6">
+<article class="card" data-num="34">
+  <header class="card-head">
+    <span class="num">№ 34</span>
+    <h3 class="card-title">ХРУСТЯЩИЕ баклажаны в кисло-сладком соусе</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Баклажаны — по вкусу</li><li>Кукурузный крахмал — для панировки</li><li>Масло — для жарки</li><li>Белый и чёрный кунжут — по желанию</li></ul><p class="ing-label">Для соуса</p><ul class="ing-list"><li>сахар — 2 ст. л</li><li>обычный столовый уксус — 1 ст. л</li><li>вода — 1 ст. л</li><li>соевый соус — немного (по вкусу)</li><li>соль — щепотка</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Баклажаны очистить от кожицы, нарезать тонкими ломтиками и промыть холодной водой. Каждый кусочек хорошо обвалять в кукурузном крахмале.</li><li>Разогреть масло и выложить баклажаны. Дать им схватиться, затем обжарить до золотистой хрустящей корочки и достать.</li><li>Для соуса смешать сахар, уксус, соевый соус, соль и воду. На сковороде оставить немного масла, влить соус и прогреть до появления мелких пузырьков.</li><li>Вернуть баклажаны в сковороду и быстро перемешать на сильном огне, чтобы каждый кусочек покрылся соусом. По желанию посыпать кунжутом.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="40">
+  <header class="card-head">
+    <span class="num">№ 40</span>
+    <h3 class="card-title">ОЛАДЬИ из молодой капусты и кабачка с моцареллой</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Капуста молодая — 300 г</li><li>Кабачок — 1 шт. (небольшой)</li><li>Моцарелла — 180 г</li><li>Молоко — 500 мл</li><li>Яйца — 4 шт</li><li>Мука — 150–200 г</li><li>Лук репчатый — 1 шт</li><li>Чеснок — 4–5 зубчиков</li><li>Петрушка — 1/2 пучка</li><li>Соль, перец — по вкусу</li><li>Растительное масло — для жарки</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Мелко нашинковать молодую капусту, натереть кабачок (отжать лишний сок) и моцареллу, мелко нарезать лук, чеснок и петрушку.</li><li>Смешать овощи, сыр и зелень с яйцами, молоком, солью, перцем и мукой до однородного теста.</li><li>Обжарить оладьи на сковороде с растительным маслом с двух сторон до золотистой корочки.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте не описан замес</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="60">
+  <header class="card-head">
+    <span class="num">№ 60</span>
+    <h3 class="card-title">ЗАПЕЧЁННЫЕ кабачковые оладьи в духовке</h3>
+    <span class="meta">~45 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Кабачок — 600 г</li><li>Мука — 100 г</li><li>Яйца — 2 шт</li><li>Сыр — 50–60 г</li><li>Масло растительное — 50 мл</li><li>Зелень — небольшой пучок</li><li>Соль, пряности (картофельный микс / специи) — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Натереть кабачок (при необходимости отжать лишний сок) и сыр, измельчить зелень.</li><li>Смешать кабачок, яйца, сыр, масло, зелень, соль, специи и муку до однородности.</li><li>Распределить массу по форме или противню и запекать при 180 °C около 30–35 минут. Подавать со сметаной.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="7">
+<article class="card" data-num="62">
+  <header class="card-head">
+    <span class="num">№ 62</span>
+    <h3 class="card-title">КУРИНЫЕ стожки с начинкой «жюльен»</h3>
+    <span class="meta">6 стожков</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <p class="ing-label">Для котлет</p><ul class="ing-list"><li>фарш куриный — 600 г</li><li>хлеб белый — 1 ломтик</li><li>сливки 10% или молоко — 50 мл</li><li>молотый кориандр — 1 ч. л</li><li>молотая паприка — 1 ч. л</li><li>соль и чёрный молотый перец — по вкусу</li></ul><p class="ing-label">Для начинки</p><ul class="ing-list"><li>шампиньоны — 200 г</li><li>сыр сулугуни — 200 г</li><li>лук — 1 шт. (небольшая)</li><li>сметана (от 15%) — 50 г</li><li>соевый соус — 2 ч. л</li><li>мука пшеничная — 1 ч. л</li><li>соль и чёрный молотый перец — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Размочить хлеб в сливках и отжать. Добавить к фаршу хлеб, соль и специи, тщательно перемешать и сформировать 6 плоских лепёшек (стожков) на противне.</li><li>Для начинки мелко нарезать грибы и лук, обжарить до испарения жидкости. Добавить соевый соус, муку, сметану, соль и перец, прогреть до загустения.</li><li>Выложить грибную начинку на мясные заготовки, сверху посыпать тёртым сыром сулугуни.</li><li>Запекать в разогретой до 180 °C духовке до готовности мяса и расплавления сыра (~25–30 минут).</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте обрезано окончание</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="64">
+  <header class="card-head">
+    <span class="num">№ 64</span>
+    <h3 class="card-title">ОМЛЕТ на пару в сковороде</h3>
+    <span class="meta">15 минут · 1</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Яйца — 2 шт</li><li>Молоко — по объёму яиц (~100 мл)</li><li>Соль — 1/3 ч. л</li><li>Сливочное масло — для смазывания и подачи</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Отмерить объём яиц, добавить столько же молока (соотношение 1:1) и соль. Перемешать до однородности, не взбивая.</li><li>Вылить смесь в жаропрочную форму, смазанную маслом, сверху положить небольшой кусочек сливочного масла.</li><li>Поставить форму в сковороду с водой, накрыть крышкой и готовить на небольшом огне около 12 минут.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="67">
+  <header class="card-head">
+    <span class="num">№ 67</span>
+    <h3 class="card-title">КУРИНОЕ филе в медово-чесночном соусе на сковороде</h3>
+    <span class="meta">~20 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Куриное филе — 400 г</li><li>Сливочное масло — 50 г</li><li>Соевый соус — 3 ст. л</li><li>Лимонный сок — 2–3 ст. л</li><li>Мёд — 2 ч. л. (можно заменить сладким соусом чили)</li><li>Чеснок — 2–3 зубчика</li><li>Крахмал — для панировки</li><li>Соль, чёрный молотый перец — по вкусу</li><li>Растительное масло — для жарки</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>На курином филе сделать неглубокие надрезы, натереть солью и перцем, обвалять в крахмале.</li><li>Обжарить филе на растительном масле с двух сторон до золотистого цвета.</li><li>Добавить в сковороду сливочное масло, соевый соус, лимонный сок, мёд и измельчённый чеснок, перемешать и потомить грудку в соусе ещё пару минут. Подавать с любым гарниром.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="8">
+<article class="card" data-num="73">
+  <header class="card-head">
+    <span class="num">№ 73</span>
+    <h3 class="card-title">ХРУСТЯЩИЕ баклажаны с томатами и соусом сладкий чили</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Баклажан — 1 шт. (~300 г)</li><li>Крахмал кукурузный — 3–4 ст. л</li><li>Помидоры — 1–2 шт</li><li>Соус сладкий чили (Sweet Chili) — 3 ст. л</li><li>Соевый соус — 1 ст. л</li><li>Кунжутное масло — 1 ст. л</li><li>Масло подсолнечное рафинированное (для фритюра) — 400 мл</li><li>Кинза — пара веточек</li><li>Соль, острый перец чили, кунжут — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Поставить подсолнечное масло нагреваться. Баклажан очистить, нарезать крупными кусочками, слегка посолить и помять, чтобы выделилась вода (при необходимости ополоснуть и промокнуть салфеткой).</li><li>Обвалять баклажаны в половине крахмала, затем перед самой жаркой — во второй половине. Обжарить в горячем масле до хрустящей золотистой корочки и выложить на бумажные салфетки.</li><li>Нарезать помидоры и кинзу, смешать соус сладкий чили с соевым соусом и кунжутным маслом.</li><li>Соединить хрустящие баклажаны с томатами, зеленью и заправкой, посыпать кунжутом и острым чили.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте обрезан финал сборки</p>
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="9">
+<div class="section-head">
+    <p class="section-kicker">Раздел III</p>
+    <h2 class="section-title">Десерты и выпечка</h2>
+    <p class="section-sub">46 рецептов</p>
+  </div>
+<article class="card" data-num="1">
+  <header class="card-head">
+    <span class="num">№ 01</span>
+    <h3 class="card-title">Яблочный рулет</h3>
+    <span class="meta">≈3 ч · 6–8 порций</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>1 кг яблок</li><li>3 яйца</li><li>150 г муки</li><li>3-5 ст. л. сахара</li><li>1/2 ч. л. разрыхлителя</li><li>100 г орехов (любых)</li><li>50 г горького шоколада</li><li>1 ч. л. корицы</li><li>2-4 ст. л. мягкого творога / йогурта / сметаны</li><li>1 ч. л. лимонного сока (по желанию)</li><li>Для крема: 200 г творожного сыра, 200 г мягкого творога, 80 г сахарной пудры, , 1 ч. л. ванильного сахара, 1/2 ч. л. корицы</li><li>Для глазури: 80 г шоколада, 20 г орехов, 1/2 ч. л. корицы</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Яблоки чистим от кожуры и сердцевины, нарезаем мелко, сбрызгиваем лимоном, перемешиваем. Добавляем яйца, сахар, муку, разрыхлитель и корицу, орешки и нарубленный на мелкие кусочки шоколад.</li><li>На пергамент (можно предварительно смазать маслом) переливаем смесь, выравниваем в ровный пласт и отправляем в разогретую духовку на 30 минут при 180 °C. Затем вытаскиваем и сразу горячий сворачиваем в рулет, накрываем полотенцем и оставляем остужаться.</li><li>Для крема все смешиваем до однородности, смазываем пласт и сворачиваем в рулет. Даем пропитаться пару часов.</li><li>Для глазури растопить шоколад, порубить орешки и добавить в шоколад. Если нужна мягкая глазурь, которая не будет трескаться, добавляем около 20 г молока.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="2">
+  <header class="card-head">
+    <span class="num">№ 02</span>
+    <h3 class="card-title">Шоколадный пирог из красной чечевицы</h3>
+    <span class="meta">≈1,5 ч · 6–8 порций</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Красная чечевица — 150 г (сухой вес)</li><li>Яйца — 2 шт</li><li>Какао-порошок — 50 г</li><li>Яблочное пюре без сахара — 100 г</li><li>Финики — 50 г (без косточек)</li><li>Сода — 1/4 ч. л</li><li>Соль — щепотка</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Красную чечевицу хорошо промыть, залить кипятком и оставить на 1 час. Затем воду полностью слить, чечевицу отцедить.</li><li>Финики замочить в горячей воде на 10-15 минут (если финики мягкие, замачивать не нужно).</li><li>Соединить все ингредиенты и пробить блендером до однородной массы.</li><li>Переложить массу в форму.</li><li>Выпекать при 180 °C до готовности, примерно 30-35 минут.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="10">
+<article class="card" data-num="3">
+  <header class="card-head">
+    <span class="num">№ 03</span>
+    <h3 class="card-title">ПП-вафли с чиа и сметаной</h3>
+    <span class="meta">15 мин</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <p class="ing-label">Для вафель</p><ul class="ing-list"><li>Творог 5% — 200 г</li><li>Яйца — 2 шт</li><li>Овсяная мука — 40 г</li><li>Кукурузный крахмал — 10 г</li><li>Семена чиа — 1 ст. л</li><li>Разрыхлитель — 1 ч. л</li><li>Подсластитель — по вкусу</li><li>Щепотка соли</li><li>Ванилин — по вкусу</li></ul><p class="ing-label">Для подачи</p><ul class="ing-list"><li>Сметана 10-15% — 2 ст. л</li><li>Свежие ягоды — по желанию</li><li>Семена чиа — для украшения</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Творог соедините с яйцами и подсластителем, взбейте до однородности.</li><li>Добавьте овсяную муку, кукурузный крахмал, семена чиа, разрыхлитель, ванилин и соль.</li><li>Тщательно перемешайте до получения густого теста.</li><li>Разогрейте вафельницу и слегка смажьте её каплей масла.</li><li>Выложите тесто и выпекайте вафли 3-5 минут до золотистой корочки.</li><li>Подавайте тёплыми со сметаной, ягодами и семенами чиа.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="4">
+  <header class="card-head">
+    <span class="num">№ 04</span>
+    <h3 class="card-title">Ржаные вафли</h3>
+    <span class="meta">20 мин · 4–5 вафель</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Ржаная мука — 150 г</li><li>Ряженка или кефир — 150 мл</li><li>Оливковое масло — 1 ст. л</li><li>Сода — 1/2 ч. л</li><li>Соль — 1/2 ч. л</li><li>Мёд — 1 ч. л. (по желанию)</li><li>Мак, кориандр или другие семена — для посыпки</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>В ряженку или кефир добавить соль, соду и оливковое масло. Если хочется лёгкой сладковатой нотки, добавить мёд.</li><li>Всыпать ржаную муку и замесить тесто. Оно получится вязким и липким.</li><li>Выпекать в вафельнице небольшими порциями.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="5">
+  <header class="card-head">
+    <span class="num">№ 05</span>
+    <h3 class="card-title">Творожная запеканка (ПП)</h3>
+    <span class="meta">40 мин · 1 порция</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Творог 5% — 150 г</li><li>Яйцо — 1 шт</li><li>Греческий йогурт — 50 г</li><li>Кукурузный крахмал — 15 г</li><li>Сахар — 7 г</li><li>Ягоды — около 60 г</li><li>Сода — 1/8 ч. л</li><li>Соль, ванилин — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Всё, кроме ягод, пробить до однородной массы.</li><li>Разлить по контейнерам, сверху добавить ягоды.</li><li>Выпекать при 180 °C около 40 минут.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="11">
+<article class="card" data-num="6">
+  <header class="card-head">
+    <span class="num">№ 06</span>
+    <h3 class="card-title">Идеальные венские вафли</h3>
+    <span class="meta">30 мин · 8–10 вафель</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Яйца — 3 шт</li><li>Сливочное масло — 120 г</li><li>Молоко (2,5%) — 250 мл</li><li>Сахар — 80 г</li><li>Ванильный сахар — 1 ч. л</li><li>Соль — 1/3 ч. л</li><li>Мука пшеничная — 200 г</li><li>Крахмал картофельный — 50 г</li><li>Разрыхлитель теста — 10 г</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Масло растопить, молоко подогреть до теплого состояния.</li><li>Муку смешать с разрыхлителем, крахмалом и просеять.</li><li>Взбить венчиком яйца, соль, сахар, ванильный сахар до посветления.</li><li>Влить масло и молоко, перемешать.</li><li>Всыпать мучную смесь, быстро замесить однородное тесто.</li><li>Выпекать в вафельнице.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="7">
+  <header class="card-head">
+    <span class="num">№ 07</span>
+    <h3 class="card-title">Пирог с яблоками и тыквой (без замеса и раскатки)</h3>
+    <span class="meta">≈1 ч 10 мин · 8 порций</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Мука — 260 г</li><li>Разрыхлитель — 2 ч. л</li><li>Масло сливочное — 180 г</li><li>Сахар — 100 г</li><li>Соль — по вкусу</li><li>Яблоки — 3 шт. средних (примерно 300-360 г)</li><li>Тыква — примерно 300-360 г</li><li>Корица — по вкусу</li><li>Творог — 400 г</li><li>Яйцо — 1 шт</li><li>Сахар — 75 г</li><li>Ванилин — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Выпекать в разогретой духовке при 190-200 °C примерно 1 час 10 минут, ориентируясь на свою духовку.</li><li>Полностью остудить.</li></ol>
+      <p class="warn"><b>Уточнить.</b> В исходнике сохранились только температура и время выпекания — шаги сборки утрачены</p>
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="12">
+<article class="card" data-num="8">
+  <header class="card-head">
+    <span class="num">№ 08</span>
+    <h3 class="card-title">Брауни из кабачков</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Кабачок (очищенный) — 350 г (примерно один средний)</li><li>Яйца — 2 шт</li><li>Растительное масло (рафинированное) — 60 мл (4 ст. л.)</li><li>Мука пшеничная — 130 г (около 1 стакана)</li><li>Какао-порошок (хорошего качества) — 50 г (примерно 4-5 ст. л. с горкой)</li><li>Сахар — 150 г (можно скорректировать по вкусу)</li><li>Разрыхлитель — 1 ч. л</li><li>Соль — 1/4 ч. л. (обязательно, она раскрывает вкус шоколада)</li><li>Темный шоколад (по желанию) — 50 г (порубить на кусочки в тесто)</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Подготовка кабачковой матрицы: Натрите кабачок на мелкой терке. Самый важный секрет: руками отожмите из него лишний сок, но без фанатизма — масса должна остаться влажной, но не плавать в воде. Если кабачок старый, предварительно очистите его от кожуры и семечек.</li><li>Активация жидкой фазы: В отдельной глубокой миске слегка взбейте яйца с сахаром и солью с помощью венчика до растворения крупинок. Влейте растительное масло и перемешайте.</li><li>Синтез сухой смеси: В другой емкости соедините муку, какао-порошок и разрыхлитель. Желательно просеять их через сито, чтобы не было комочков какао.</li><li>Объединение компонентов: Добавьте натертый кабачок в яичную смесь. Затем постепенно всыпьте сухие ингредиенты и тщательно перемешайте лопаткой. Тесто получится довольно густым. На этом этапе можно вмешать кусочки рубленого шоколада.</li><li>Термическая обработка: Разогрейте духовку до 180°C. Форму для выпечки (лучше квадратную, примерно 20х20 см) застелите пергаментом или смажьте кусочком масла. Выложите тесто и разровняйте поверхность.</li><li>Контроль готовности: Выпекайте ровно 25–30 минут. Главное правило любого брауни — не пересушить его. Зубочистка, воткнутая в центр, должна выходить с небольшим количеством влажных крошек, но не в жидком тесте.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="9">
+  <header class="card-head">
+    <span class="num">№ 09</span>
+    <h3 class="card-title">ЯБЛОЧНОЕ пп-суфле</h3>
+    <span class="meta">~35 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Яблоки — 2 шт. (лучше брать кислые или кисло-сладкие)</li><li>Яйца — 2 шт</li><li>Мягкий творог — 100 г</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Все ингредиенты взбить в блендере до однородной массы.</li><li>Вылить массу в форму для запекания.</li><li>Выпекать в духовке при 180 °C около 30 минут до готовности.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="13">
+<article class="card" data-num="11">
+  <header class="card-head">
+    <span class="num">№ 11</span>
+    <h3 class="card-title">ЗЕФИР (без уваривания пюре)</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Вода — 80 г</li><li>Сахар — 220 г + 50 г</li><li>Агар-агар (сила 900) — 8 г</li><li>Фруктовое/ягодное пюре — 200 г</li><li>Глюкозный сироп (или сахар) — 50 г</li><li>Яичный белок — 60 г</li><li>Лимонная кислота — 2 г</li><li>Соль — 1 г</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте обрезано описание шагов приготовления</p><p class="warn"><b>Уточнить.</b> Шаги приготовления не попали на скриншот</p><p class="warn"><b>Уточнить.</b> Описание шагов в исходнике обрезано: рецепт приведён по составу</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="12">
+  <header class="card-head">
+    <span class="num">№ 12</span>
+    <h3 class="card-title">ТВОРОЖНЫЙ пирог на песочной основе</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <p class="ing-label">Для теста</p><ul class="ing-list"><li>сливочное масло (растопленное) — 120 мл</li><li>яйца — 2 шт</li><li>сахар — 160 г</li><li>разрыхлитель — 10 г</li><li>ванилин — 5 г</li><li>мука — 360 г</li></ul><p class="ing-label">Для начинки</p><ul class="ing-list"><li>творог — 1 кг</li><li>сахар — 150 г</li><li>сметана (любой жирности) — 100 г</li><li>сливочное масло (комнатной температуры) — 100 г</li><li>яйца — 4 шт</li><li>картофельный крахмал — 35 г</li><li>ванилин — 5 г</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Для теста смешать растопленное масло и яйца. Добавить сахар, разрыхлитель, ванилин и муку. Замесить мягкое тесто, которое не липнет к рукам, и убрать в сторону.</li><li>Для начинки соединить творог, сахар, сметану, мягкое масло, яйца, крахмал и ванилин. Взбить венчиком 3–4 минуты до однородности.</li><li>Распределить тесто по противню или круглой форме, сформировав бортики. Вылить сверху начинку.</li><li>Отправить в духовку при 170 °C.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте обрезан конец</p><p class="warn"><b>Уточнить.</b> точное время выпекания обрезано на скриншоте</p><p class="warn"><b>Уточнить.</b> Время выпекания в исходнике не указано — ориентируйтесь на готовность</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="13">
+  <header class="card-head">
+    <span class="num">№ 13</span>
+    <h3 class="card-title">ТЫКВЕННЫЕ вафли</h3>
+    <span class="meta">~15–20 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Тыквенное пюре — 150 г</li><li>Сливочное масло — 60 г</li><li>Сахар — 40 г</li><li>Яйцо — 1 шт</li><li>Молоко — 150 мл</li><li>Мука — 150–180 г (добавлять постепенно, ориентируясь на влажность пюре)</li><li>Разрыхлитель — 10 г</li><li>Соль — щепотка</li><li>Пряности (пряничный микс / корица) — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Смешать тыквенное пюре, сливочное масло, сахар, яйцо, молоко, соль, разрыхлитель и пряности.</li><li>Постепенно всыпать муку и замесить тесто.</li><li>Выпекать в разогретой вафельнице 7–10 минут.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="14">
+<article class="card" data-num="19">
+  <header class="card-head">
+    <span class="num">№ 19</span>
+    <h3 class="card-title">ЯБЛОЧНЫЕ оладушки с корицей</h3>
+    <span class="meta">8–10 оладий</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Очищенные яблоки — 250 г (2 крупных)</li><li>Греческий йогурт или кефир — 100 г</li><li>Яйцо — 1 шт</li><li>Мука пшеничная — 90 г</li><li>Сахар — 1–2 ст. л</li><li>Разрыхлитель — 1/2 ч. л</li><li>Корица молотая — 1/4 ч. л</li><li>Соль — 1/4 ч. л</li><li>Топлёное масло — для жарки</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Натереть яблоки на тёрке (если они очень сочные — обязательно отжать лишний сок).</li><li>Смешать яблоки с йогуртом, яйцом, сахаром, солью, корицей, разрыхлителем и мукой до однородного теста.</li><li>Жарить оладьи на сковороде с топлёным маслом на небольшом огне под крышкой с двух сторон.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="20">
+  <header class="card-head">
+    <span class="num">№ 20</span>
+    <h3 class="card-title">ОВСЯНЫЕ сочни с творогом</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <p class="ing-label">Для теста</p><ul class="ing-list"><li>измельчённые овсяные хлопья — 230 г</li><li>мука — 170 г</li><li>сливочное масло (растопленное) — 130 г</li><li>желток — 1 шт</li><li>сахар — 20 г</li><li>сметана — 1 ст. л</li><li>разрыхлитель — 1 ч. л</li><li>соль — щепотка</li></ul><p class="ing-label">Для начинки</p><ul class="ing-list"><li>творог — 400 г</li><li>яйцо — 1 шт</li><li>сахар — 20 г (или по вкусу)</li><li>крахмал — 2 ст. л</li><li>ванилин — щепотка</li></ul><p class="ing-label">Для смазывания и подачи</p><ul class="ing-list"><li>белок — 1 шт</li><li>сахарная пудра — для посыпки</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Смешать все ингредиенты для теста и замесить мягкое эластичное тесто.</li><li>Отдельно соединить все компоненты для начинки до однородности.</li><li>Раскатать тесто, вырезать кружки, выложить на одну половину творожную начинку и накрыть второй половиной (не защипывая края).</li><li>Смазать сочни белком и выпекать в духовке до румяности.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте не указаны время и температура выпечки</p><p class="warn"><b>Уточнить.</b> температура и время не попали на скриншот</p><p class="warn"><b>Уточнить.</b> Температура и время выпекания в исходнике не указаны</p>
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="15">
+<article class="card" data-num="21">
+  <header class="card-head">
+    <span class="num">№ 21</span>
+    <h3 class="card-title">ТОРТ на сковороде (без миксера и духовки)</h3>
+    <span class="meta">ночь (8–10 часов)</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <p class="ing-label">Для коржей</p><ul class="ing-list"><li>жирная сметана — 200 г</li><li>сахар — 200 г</li><li>мука — 380 г</li><li>разрыхлитель — 1 ч. л</li></ul><p class="ing-label">Для крема</p><ul class="ing-list"><li>жирная сметана — 500 г</li><li>сахарная пудра — 150 г</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Смешать сметану, сахар, муку и разрыхлитель, замесить мягкое тесто. Разделить на части и раскатать тонкие коржи.</li><li>Обжарить каждый корж на сухой сковороде с двух сторон до готовности.</li><li>Для крема смешать жирную сметану с сахарной пудрой.</li><li>Собрать торт, промазывая коржи кремом, и убрать на ночь в холодильник для пропитки.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="24">
+  <header class="card-head">
+    <span class="num">№ 24</span>
+    <h3 class="card-title">ЯБЛОЧНЫЕ вафли на сметане</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Яблоки — 2–3 шт</li><li>Сметана (или греческий йогурт) — 400 г</li><li>Яйца — 2 шт</li><li>Мука (можно 50/50 с рисовой) — 160 г</li><li>Мёд — 1 ст. л</li><li>Разрыхлитель — 1 ч. л</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Яблоки нарезать мелкими кубиками или натереть на крупной тёрке.</li><li>Смешать яйца, сметану, мёд, муку и разрыхлитель до однородности, добавить яблоки и перемешать.</li><li>Выпекать в разогретой вафельнице до готовности.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="25">
+  <header class="card-head">
+    <span class="num">№ 25</span>
+    <h3 class="card-title">ГАЛЕТА с грушей и сыром БРИ</h3>
+    <span class="meta">~1 час 15 минут (с учётом охлаждения теста)</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <p class="ing-label">Для теста</p><ul class="ing-list"><li>творог (от 5%) — 200 г</li><li>мука пшеничная — 180 г (+ 20 г для раскатки)</li><li>сливочное масло — 50 г</li><li>яйцо — 1 шт</li><li>сахар — 2 ст. л</li><li>разрыхлитель — 1/2 ч. л</li><li>соль — щепотка</li></ul><p class="ing-label">Для начинки и подачи</p><ul class="ing-list"><li>сыр бри — по вкусу</li><li>груши — 2 шт</li><li>грецкие орехи — по вкусу</li><li>мёд — по вкусу</li><li>желток и миндальные лепестки — для смазывания и посыпки</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>В чаше измельчителя смешать до однородности яйцо, творог, масло, соль и сахар. Всыпать муку с разрыхлителем, быстро замесить мягкое тесто и убрать в холодильник на 30 минут.</li><li>Раскатать тесто в круглый пласт, выложить ломтики груши и сыра.</li><li>Завернуть края, смазать их желтком и посыпать миндальными лепестками.</li><li>Выпекать при 180 °C 25–30 минут до золотистого цвета. Тёплую галету полить мёдом и посыпать грецкими орехами.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="16">
+<article class="card" data-num="26">
+  <header class="card-head">
+    <span class="num">№ 26</span>
+    <h3 class="card-title">ЯБЛОЧНО-ТВОРОЖНЫЕ ПП-ВАФЛИ</h3>
+    <span class="meta">3 большие вафли</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Мягкий творог (0–2%) — 120 г</li><li>Яблоко — 100 г</li><li>Яйцо — 1 шт</li><li>Пшеничная мука — 30 г</li><li>Кукурузный крахмал — 10 г</li><li>Разрыхлитель — 1/2 ч. л</li><li>Корица — 1/2–1 ч. л</li><li>Подсластитель — по вкусу</li><li>Соль — щепотка</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Натереть яблоко на тёрке, смешать со всеми остальными ингредиентами до однородного теста.</li><li>Выпекать в хорошо разогретой вафельнице 5–7 минут.</li><li>Выложить готовые вафли на решётку (не друг на друга), чтобы они оставались хрустящими.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте не описан замес</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="27">
+  <header class="card-head">
+    <span class="num">№ 27</span>
+    <h3 class="card-title">БЫСТРАЯ шарлотка на белках («ноль калорий»)</h3>
+    <span class="meta">15 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Яичные белки — 3 шт</li><li>Яблоко (сорт Голден) — 1 шт</li><li>Кукурузный крахмал — 1 ч. л</li><li>Сахарозаменитель — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Взбить белки с сахарозаменителем и кукурузным крахмалом до пышной пены.</li><li>Выложить нарезанное яблоко в форму и залить взбитыми белками.</li><li>Выпекать 10 минут при 160 °C.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="30">
+  <header class="card-head">
+    <span class="num">№ 30</span>
+    <h3 class="card-title">КАБАЧКОВЫЕ вафли с сыром</h3>
+    <span class="meta">6 вафель</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Небольшой кабачок — 1 шт. (350 г в натёртом виде до отжатия)</li><li>Яйца — 2 шт</li><li>Сыр — 50 г</li><li>Мука рисовая — 150 г (можно меньше, если хотите более мягкие вафли)</li><li>Сметана или греческий йогурт — 2 ст. л</li><li>Соль — 1/2 ч. л</li><li>Сушёный базилик — 1/2 ч. л</li><li>Чеснок сушёный — 1/2 ч. л</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Кабачок натереть на тёрке, отжать лишнюю жидкость. Сыр натереть.</li><li>Смешать кабачок, яйца, сыр, сметану, рисовую муку, соль, базилик и сушёный чеснок до однородности.</li><li>Выпекать в разогретой вафельнице до румяной корочки.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="17">
+<article class="card" data-num="31">
+  <header class="card-head">
+    <span class="num">№ 31</span>
+    <h3 class="card-title">КОНФЕТЫ / эскимо из кешью и кокоса в шоколаде</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Кешью — 100 г</li><li>Финики — 20 г (вес без косточек)</li><li>Кокосовое молоко — 125 г</li><li>Горький шоколад — 100 г</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Кешью залить горячей водой на 15 минут, затем воду слить. Финики залить горячей водой на 10 минут, слить воду и удалить косточки.</li><li>Поместить кешью, финики и кокосовое молоко в чашу блендера и взбить до гладкой однородной кремовой консистенции.</li><li>Разлить массу по небольшим силиконовым формочкам и убрать в морозильную камеру до полного замораживания.</li><li>Растопить тёмный шоколад на водяной бане или короткими импульсами в микроволновке, покрыть им замороженные заготовки и дать глазури застыть.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="32">
+  <header class="card-head">
+    <span class="num">№ 32</span>
+    <h3 class="card-title">ТВОРОЖНЫЕ панкейки с голубикой</h3>
+    <span class="meta">10–12 панкейков</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Творог мягкий — 150 г</li><li>Яйца — 2 шт</li><li>Греческий йогурт — 100 г</li><li>Мука пшеничная — 90–100 г</li><li>Разрыхлитель — 1 ч. л</li><li>Ванильный сахар — 1 ч. л</li><li>Соль — 1/4 ч. л</li><li>Сахар или сахарозаменитель — по вкусу</li><li>Ягоды голубики — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Растереть венчиком все ингредиенты (кроме ягод) до однородного теста, как на оладьи.</li><li>В конце всыпать голубику и аккуратно перемешать.</li><li>Выпекать на сковороде с двух сторон до золотистого цвета. Подавать с йогуртом, мёдом и ягодами.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="35">
+  <header class="card-head">
+    <span class="num">№ 35</span>
+    <h3 class="card-title">ВАФЛИ из кабачка</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Кабачок — 1 шт. (~180 г)</li><li>Яйца — 2 шт</li><li>Мука пшеничная — 120 г</li><li>Сметана или греческий йогурт — 1 ст. л</li><li>Разрыхлитель — 1/2 ч. л</li><li>Соль, чёрный молотый перец — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Натереть кабачок на тёрке (отжать лишний сок), смешать со всеми остальными ингредиентами до однородного теста.</li><li>Выпекать в разогретой вафельнице до золотистого цвета (первые 3 минуты вафельницу не открывать, чтобы вафли схватились).</li><li>Подавать со сметаной, рукколой и красной рыбой.</li></ol>
+      <p class="tip"><b>Совет.</b> Лучше испечь пробную вафлю и при необходимости добавить в тесто ещё немного муки</p><p class="warn"><b>Уточнить.</b> на скриншоте не описан замес</p>
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="18">
+<article class="card" data-num="36">
+  <header class="card-head">
+    <span class="num">№ 36</span>
+    <h3 class="card-title">ШОКОЛАДНЫЕ кексы из кабачка</h3>
+    <span class="meta">~30 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Кабачок — 300 г</li><li>Мука — 150 г</li><li>Сахар — 80 г</li><li>Шоколад — 80 г (+ 30–40 г для посыпки)</li><li>Какао — 20 г</li><li>Яйцо — 1 шт</li><li>Растительное масло — 1 ст. л</li><li>Разрыхлитель — 10 г</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Кабачок очистить от кожуры и натереть на тёрке.</li><li>Добавить к кабачку все ингредиенты и перемешать. В конце вмешать измельчённый шоколад (80 г).</li><li>Разложить тесто по формочкам, заполняя их наполовину, и посыпать оставшимся шоколадом (30–40 г).</li><li>Выпекать в разогретой до 180 °C духовке 20 минут.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="38">
+  <header class="card-head">
+    <span class="num">№ 38</span>
+    <h3 class="card-title">СЛАДКИЕ кабачковые оладьи с лимонной цедрой</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Кабачок — 200 г</li><li>Мука — 150 г</li><li>Сахар — 2 ст. л</li><li>Яйцо — 1 шт</li><li>Растительное масло — 1 ст. л</li><li>Разрыхлитель — 1 ч. л</li><li>Цедра лимона — по вкусу</li><li>Пряности (десертный микс / корица или ваниль) — 1/2 ч. л</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Натереть кабачок, смешать с яйцом, сахаром, маслом, цедрой лимона, пряностями, мукой и разрыхлителем до однородного теста.</li><li>Выкладывать ложкой на хорошо разогретую и смазанную маслом сковороду, обжаривать по паре минут с каждой стороны до румяности.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="19">
+<article class="card" data-num="39">
+  <header class="card-head">
+    <span class="num">№ 39</span>
+    <h3 class="card-title">КАБАЧКОВЫЕ блинчики с двумя начинками</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <p class="ing-label">Для блинов</p><ul class="ing-list"><li>кабачок — 500 г</li><li>молоко — 500 мл</li><li>яйца — 4 шт</li><li>мука — 150 г</li><li>укроп — 70 г</li><li>соль — 3/4 ч. л</li><li>паприка — 3/4 ч. л</li><li>сушёный чеснок и чёрный перец — по вкусу</li><li>растительное масло — для жарки</li></ul><p class="ing-label">Начинка №1 (мясная)</p><ul class="ing-list"><li>фарш — 500 г</li><li>зелёный лук — 150 г</li><li>петрушка — 50 г</li><li>сметана — 100 г</li><li>соль, куркума, паприка, чёрный перец, сухой чеснок — по вкусу</li></ul><p class="ing-label">Начинка №2 (творожная)</p><ul class="ing-list"><li>творог 5% — 500 г</li><li>твёрдый сыр — 100 г</li><li>укроп — 30 г</li><li>чеснок — 2 зубчика</li><li>соль и перец — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Для теста натереть кабачок на мелкой тёрке, смешать с яйцами, молоком, измельчённым укропом и специями. Всыпать муку и перемешать до однородности (для более тонких блинов можно слегка пробить погружным блендером).</li><li>Жарить блинчики на разогретой, слегка смазанной маслом сковороде по 1–2 минуты с каждой стороны.</li><li>Для мясной начинки протушить фарш со специями, пробить блендером, добавить мелко нарезанный зелёный лук, петрушку и сметану, перемешать.</li><li>Для творожной начинки смешать творог, тёртый сыр, измельчённый укроп, чеснок, соль и перец.</li><li>Нафаршировать блинчики выбранной начинкой.</li></ol>
+      <p class="tip"><b>Совет.</b> Готовые фаршированные блинчики можно хранить в морозилке до 2 месяцев (разогревать на сковороде или в микроволновке</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="41">
+  <header class="card-head">
+    <span class="num">№ 41</span>
+    <h3 class="card-title">КОЛЛАГЕНОВАЯ яблочная пастила</h3>
+    <span class="meta">~45 минут + ночь на стабилизацию</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Яблоки — 5 шт</li><li>Желатин быстрорастворимый — 20 г</li><li>Вода — 100 мл</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Яблоки очистить, нарезать кусочками, влить воду и тушить на медленном огне, постоянно помешивая, 20–25 минут до мягкости.</li><li>Пробить яблоки блендером в пюре, всыпать быстрорастворимый желатин и сразу начать взбивать миксером на высоких оборотах 20 минут (или дольше, в зависимости от мощности миксера). Масса должна стать воздушной, плотной и не стекать с венчика.</li><li>Форму застелить пищевой плёнкой, выложить массу, сверху накрыть плёнкой в контакт и убрать в холодильник на ночь. Утром снять плёнку и нарезать на кусочки.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="20">
+<article class="card" data-num="42">
+  <header class="card-head">
+    <span class="num">№ 42</span>
+    <h3 class="card-title">МОРКОВНО-ОВСЯНОЕ печенье с бананом и изюмом</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Овсяные хлопья — 120 г</li><li>Морковь — 1 большая</li><li>Банан — 1 шт</li><li>Яйцо — 1 шт</li><li>Изюм — 40 г</li><li>Корица — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Размять банан вилкой, натереть морковь на мелкой тёрке, смешать с яйцом, овсяными хлопьями, промытым изюмом и корицей.</li><li>Сформировать печенье и выложить на противень с пергаментом.</li><li>Выпекать при 180 °C около 15–20 минут до румяности.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте только состав</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="43">
+  <header class="card-head">
+    <span class="num">№ 43</span>
+    <h3 class="card-title">ПП банановые панкейки (из 3 ингредиентов)</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Банан — 2 шт</li><li>Яйца — 2 шт</li><li>Овсяные хлопья — 80 г</li><li>Корица — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Пробить бананы, яйца, овсяные хлопья и корицу блендером до однородного теста.</li><li>Выпекать панкейки на разогретой сковороде с двух сторон до золотистого цвета.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте только состав</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="47">
+  <header class="card-head">
+    <span class="num">№ 47</span>
+    <h3 class="card-title">ТВОРОЖНЫЕ галеты для заморозки</h3>
+    <span class="meta">2 галеты (4 порции)</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <p class="ing-label">Для теста</p><ul class="ing-list"><li>творог однородный (от 5%) — 200 г</li><li>мука пшеничная — 200 г (+ 20 г для раскатки)</li><li>холодное сливочное масло — 50 г</li><li>яйцо — 1 шт</li><li>соль — 1/2 ч. л</li><li>разрыхлитель — 1/2 ч. л</li></ul><p class="ing-label">Для начинки</p><ul class="ing-list"><li>творог однородный (от 5%) — 100 г</li><li>яйцо — 1 шт</li><li>крахмал кукурузный или картофельный — 1 ч. л. (без горки)</li><li>соль — 1/4 ч. л. (для сладкого варианта добавить 30 г сахара или сахарозаменителя)</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Смешать холодное масло, творог, яйцо, соль, муку и разрыхлитель, замесить тесто.</li><li>Раскатать в лепёшки диаметром 15 см, выложить творожную начинку и завернуть края.</li><li>Выпекать при 180 °C до золотистого цвета или заморозить заготовки на подносе для дальнейшего использования.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте не описана сборка</p>
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="21">
+<article class="card" data-num="49">
+  <header class="card-head">
+    <span class="num">№ 49</span>
+    <h3 class="card-title">КЕКСЫ на одном яйце с голубикой</h3>
+    <span class="meta">~40 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Мука — 250 г</li><li>Молоко — 150 мл</li><li>Масло растительное — 100 мл</li><li>Сахар — 100 г</li><li>Яйцо — 1 шт</li><li>Разрыхлитель — 10 г</li><li>Голубика и пряности (десертный микс / ваниль) — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Смешать яйцо, сахар, молоко и растительное масло. Добавить просеянную муку, разрыхлитель и пряности, перемешать до однородности.</li><li>Вмешать ягоды голубики и разложить тесто по формочкам.</li><li>Выпекать в разогретой до 180 °C духовке 30–35 минут.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="51">
+  <header class="card-head">
+    <span class="num">№ 51</span>
+    <h3 class="card-title">ТВОРОЖНЫЙ пирог с абрикосами</h3>
+    <span class="meta">~1 час</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Творог (однородный, от 9%) — 200 г</li><li>Мука пшеничная — 200 г</li><li>Сахар — 150 г</li><li>Сливочное масло — 100 г</li><li>Яйца — 3 шт</li><li>Ванильный сахар — 1 ч. л</li><li>Разрыхлитель теста — 10 г</li><li>Соль — щепотка</li><li>Абрикосы свежие — 6–8 шт</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Разогреть духовку до 175 °C. Если творог зернистый, заранее протереть его через сито или пробить блендером.</li><li>Взбить яйца с сахаром, ванильным сахаром и солью до пышной пены. Добавить растопленное масло и творог, взбить до однородности.</li><li>Всыпать просеянную с разрыхлителем муку и лопаткой быстро замесить мягкое тесто по консистенции как густая сметана (долго не вымешивать).</li><li>Выложить тесто в застеленную пергаментом форму, разровнять, сверху разложить ломтики абрикосов.</li><li>Выпекать при 175 °C около 40–45 минут, проверяя готовность деревянной палочкой.</li></ol>
+      <p class="tip"><b>Совет.</b> Форма — 22 см</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="53">
+  <header class="card-head">
+    <span class="num">№ 53</span>
+    <h3 class="card-title">ПП-ГАЛЕТА с творогом, клубникой и абрикосами</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <p class="ing-label">Для основы</p><ul class="ing-list"><li>творог 5% — 180 г</li><li>рисовая или пшеничная мука — 70 г</li><li>яйцо — 1 шт</li><li>стевия — 5–10 г</li><li>разрыхлитель — 1/3 ч. л</li><li>ванилин — по вкусу</li></ul><p class="ing-label">Для начинки</p><ul class="ing-list"><li>мягкий творог (0,1%) — 85 г</li><li>йогурт — 1 ст. л</li><li>стевия — 5 г</li><li>клубника и абрикосы — ~150 г</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Смешать творог, яйцо, муку, стевию и разрыхлитель до получения мягкого теста.</li><li>Раскатать основу в круг, выложить смесь мягкого творога, йогурта и стевии, сверху разложить нарезанные ягоды и абрикосы. Завернуть края.</li><li>Выпекать при 180 °C до золотистого цвета.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте обрезан конец</p>
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="22">
+<article class="card" data-num="54">
+  <header class="card-head">
+    <span class="num">№ 54</span>
+    <h3 class="card-title">ТВОРОЖНАЯ запеканка с ягодами</h3>
+    <span class="meta">~1 час</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Творог 9% — 750 г</li><li>Сметана (20–25%) — 120 г</li><li>Сахар — 100 г</li><li>Яйца (1С) — 3 шт</li><li>Кукурузный крахмал — 30 г</li><li>Ванильный сахар — 1 ч. л</li><li>Соль — щепотка</li><li>Ягоды (малина, вишня и др.) — 100 г</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Соединить творог, сметану, сахар, соль, ванильный сахар, яйца и кукурузный крахмал, пробить блендером до однородности.</li><li>Переложить массу в форму, сверху распределить ягоды.</li><li>Выпекать при 180 °C около 50 минут.</li></ol>
+      <p class="tip"><b>Совет.</b> Форма — 16×23 см</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="56">
+  <header class="card-head">
+    <span class="num">№ 56</span>
+    <h3 class="card-title">УНИВЕРСАЛЬНОЕ кабачковое тесто без глютена (для вафель, оладий, блинов)</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Кабачок — 300–350 г (1 небольшой)</li><li>Кокосовое молоко — 180–200 мл</li><li>Яйца — 2 шт</li><li>Овсяная безглютеновая мука — 50 г</li><li>Рисовая мука — 30 г</li><li>Соль — 1/2 ч. л</li><li>Чесночный порошок, чёрный перец, сушёный укроп или зелень — по желанию</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Натереть кабачок на мелкой тёрке (если очень сочный — слегка отжать лишний сок).</li><li>Смешать кабачок с кокосовым молоком, яйцами, обоими видами муки, солью и специями.</li><li>Выпекать в вафельнице либо жарить на сковороде как оладьи, блинчики или пласт для рулета (регулируя густоту количеством муки).</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="57">
+  <header class="card-head">
+    <span class="num">№ 57</span>
+    <h3 class="card-title">ТВОРОЖНО-БАНАНОВЫЕ панкейки</h3>
+    <span class="meta">10–12 панкейков</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Творог пастообразный (от 5%) — 200 г</li><li>Банан спелый — 2 шт</li><li>Яйца — 2 шт</li><li>Греческий йогурт — 100 г</li><li>Мука пшеничная — 100–150 г (в зависимости от влажности творога и муки)</li><li>Ванильный сахар — 1 ч. л</li><li>Разрыхлитель — 1 ч. л</li><li>Соль — 1/4 ч. л</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Размять бананы вилкой и растереть со всеми остальными ингредиентами до однородного теста (как на оладьи).</li><li>Выпекать на разогретой сковороде с двух сторон до золотистого цвета. Подавать с йогуртом, мёдом и свежими ягодами.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="23">
+<article class="card" data-num="58">
+  <header class="card-head">
+    <span class="num">№ 58</span>
+    <h3 class="card-title">ВАФЛИ из сырой свёклы и яблока (без глютена)</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Яблоко — 150 г</li><li>Свёкла сырая — 60 г</li><li>Кокосовое молоко — 85 мл</li><li>Яйца — 2 небольших</li><li>Мука гречневая — 40 г</li><li>Мука нутовая — 30 г (или безглютеновая универсальная — 40 г)</li><li>Соль — щепотка</li><li>Корица — 1/2 ч. л. (по желанию)</li><li>Ваниль — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Натереть на мелкой тёрке сырую свёклу и яблоко.</li><li>Добавить соль, кокосовое молоко, яйца, корицу и ваниль, всё перемешать.</li><li>Всыпать оба вида муки и перемешать до густоты теста как на оладьи.</li><li>Выпекать в разогретой вафельнице 5–7 минут до готовности.</li></ol>
+      <p class="tip"><b>Совет.</b> Вафли получаются несладкими; для сладости можно добавить замоченные и перебитые в пюре финики</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="59">
+  <header class="card-head">
+    <span class="num">№ 59</span>
+    <h3 class="card-title">БЕЗДРОЖЖЕВЫЕ кексы А-ЛЯ панеттоне</h3>
+    <span class="meta">12 кексов</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Мука — 290 г</li><li>Кефир — 110 г</li><li>Сахар — 110 г</li><li>Растительное масло — 90 г</li><li>Яйца (1С) — 3 шт</li><li>Сухофрукты — 60 г</li><li>Горький шоколад — 50 г</li><li>Разрыхлитель — 10 г</li><li>Сода — 5 г</li><li>Ванильный сахар — 1 ч. л</li><li>Соль — щепотка</li><li>Цедра апельсина и сок 1/2 апельсина — по вкусу</li><li>Орехи, сахарная пудра — для посыпки</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Взбить яйца с солью, сахаром и ванильным сахаром, влить растительное масло, кефир и апельсиновый сок, добавить цедру.</li><li>Всыпать просеянную муку, соду и разрыхлитель, перемешать. Вмешать сухофрукты и кусочки шоколада.</li><li>Разложить тесто по формочкам, посыпать орехами и выпекать при 180 °C до сухой зубочистки. Готовые кексы посыпать сахарной пудрой.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте только состав</p>
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="24">
+<article class="card" data-num="63">
+  <header class="card-head">
+    <span class="num">№ 63</span>
+    <h3 class="card-title">ПЫШНЫЙ бисквит на горячем молоке</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Яйца — 300 г (6 шт.)</li><li>Мука — 260 г</li><li>Сахар — 180 г</li><li>Молоко кипячёное горячее — 150 г</li><li>Растительное масло — 40 г</li><li>Разрыхлитель — 10 г</li><li>Соль — щепотка</li><li>Ванилин или ванильный экстракт — по желанию</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Взбить яйца со щепоткой соли пару минут, затем постепенно всыпать сахар и ванилин и взбивать 10–15 минут до значительного увеличения объёма и посветления массы.</li><li>Всыпать половину просеянной с разрыхлителем муки, аккуратно перемешать лопаткой или на минимальных оборотах миксера.</li><li>Влить горячее молоко, смешанное с растительным маслом, затем всыпать оставшуюся муку и быстро объединить до однородности.</li><li>Перелить тесто в форму и выпекать при 170–180 °C до сухой шпажки.</li></ol>
+      <p class="tip"><b>Совет.</b> Форма — диаметр 18–20 см, высота 10 см</p><p class="warn"><b>Уточнить.</b> на скриншоте обрезан финал замеса и время выпечки</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="65">
+  <header class="card-head">
+    <span class="num">№ 65</span>
+    <h3 class="card-title">ЗЕЛЁНЫЕ вафли из шпината на кокосовом молоке</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Шпинат — 100 г</li><li>Яйца — 2 шт</li><li>Рисовая цельнозерновая мука — 60–80 г</li><li>Кокосовое молоко — 50–70 мл</li><li>Соль, перец — щепотка</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Смешать шпинат, яйца, кокосовое молоко, соль и перец в блендере до однородности.</li><li>Всыпать рисовую муку и перемешать (тесто должно получиться как густая сметана).</li><li>Выпекать в вафельнице 4–6 минут до румяности.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="66">
+  <header class="card-head">
+    <span class="num">№ 66</span>
+    <h3 class="card-title">ШПИНАТНЫЕ вафли с сыром и йогуртом</h3>
+    <span class="meta">8–10 вафель</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Греческий густой йогурт (или кефир) — 150 г</li><li>Мука пшеничная (можно пополам с цельнозерновой) — 120–130 г</li><li>Шпинат свежий — 100 г</li><li>Сыр тёртый — 30 г</li><li>Яйца — 2 шт</li><li>Разрыхлитель теста — 1 ч. л</li><li>Соль — 1/2 ч. л</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Смешать в чаше блендера все ингредиенты до однородной массы.</li><li>Выпекать в разогретой вафельнице по 3–4 минуты до готовности.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="25">
+<article class="card" data-num="68">
+  <header class="card-head">
+    <span class="num">№ 68</span>
+    <h3 class="card-title">БАНАНОВЫЙ десерт с рикоттой на водяной бане</h3>
+    <span class="meta">~40 минут + охлаждение · 2–3</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Рикотта — 200 г</li><li>Спелый банан — 150 г</li><li>Яйца — 2 шт</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Разогреть духовку до 170 °C.</li><li>Соединить банан, рикотту и яйца в чаше блендера (или взбить миксером) до полностью однородной, гладкой массы.</li><li>Разлить массу по керамическим формочкам (креманкам).</li><li>Установить формочки в жаропрочную ёмкость и налить туда горячую воду так, чтобы она доходила примерно до половины высоты формочек.</li><li>Выпекать 25–30 минут при 170 °C.</li><li>Достать формочки из водяной бани, остудить при комнатной температуре, затем при необходимости охладить в холодильнике для более стабильной текстуры.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="69">
+  <header class="card-head">
+    <span class="num">№ 69</span>
+    <h3 class="card-title">ТВОРОЖНЫЙ десерт / запеканка с семенами чиа</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Творог пастообразный — 360 г (2 пачки по 180 г)</li><li>Семена чиа — 4 ст. л</li><li>Яйцо — 1 шт</li><li>Подсластитель — по вкусу (1 ст. л.)</li><li>Ванилин, соль — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Смешать пастообразный творог, яйцо, подсластитель, ванилин, соль и семена чиа до однородности, оставить на 15–20 минут для набухания семян.</li><li>Разложить по формочкам и запечь в духовке при 180 °C около 25–30 минут (либо подавать как охлаждённый чиа-пудинг без выпечки).</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте только состав</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="70">
+  <header class="card-head">
+    <span class="num">№ 70</span>
+    <h3 class="card-title">ПИРОГ со сливами на сметане</h3>
+    <span class="meta">~50 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Мука — 230 г</li><li>Сливочное масло — 100 г</li><li>Сметана — 100 г</li><li>Сахар — 80 г (+ для посыпки)</li><li>Яйца — 2 шт</li><li>Разрыхлитель — 1 пакетик (10 г)</li><li>Слива — 5–6 шт</li><li>Пряности (пряничный микс / корица) — щепотка (+ для посыпки)</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Смешать сливочное масло, сметану, яйца, сахар, муку, разрыхлитель и щепотку пряностей до однородного теста.</li><li>Вмешать в тесто нарезанную сливу и выложить массу в смазанную маслом форму.</li><li>Сверху присыпать смесью сахара и пряностей, запекать 40 минут при 180–200 °C.</li></ol>
+      
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="26">
+<article class="card" data-num="71">
+  <header class="card-head">
+    <span class="num">№ 71</span>
+    <h3 class="card-title">ЦЕЛЬНОЗЕРНОВЫЕ яблочные вафли с творогом</h3>
+    <span class="meta">~15 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Яблоки — 2 шт</li><li>Мягкий творог — 125 г</li><li>Яйцо — 1 шт</li><li>Мука цельнозерновая пшеничная — 5 ст. л</li><li>Корица — по вкусу</li><li>Жареные персики и фисташки — для подачи (по желанию)</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Натереть яблоки, смешать их с мягким творогом, яйцом, корицей и цельнозерновой мукой.</li><li>Выпекать в разогретой вафельнице 5–7 минут. Подавать с жареными персиками и фисташками.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="72">
+  <header class="card-head">
+    <span class="num">№ 72</span>
+    <h3 class="card-title">КАБАЧКОВЫЕ вафли на сливочном масле</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Кабачок — 700 г</li><li>Мука — 140 г</li><li>Сливочное масло (растопленное) — 50 г</li><li>Яйцо (1С) — 1 шт</li><li>Соль — 12 г</li><li>Сода — щепотка</li><li>Зелень, специи — по желанию</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Натереть кабачок (отжать лишний сок), смешать с яйцом, растопленным сливочным маслом, солью, содой, зеленью, специями и мукой.</li><li>Выпекать в разогретой вафельнице до готовности.</li></ol>
+      <p class="tip"><b>Совет.</b> Если готовить как оладьи на сковороде: убрать сливочное масло, уменьшить количество муки на 40 г (взять 100 г) и добавить чуть меньше соли</p><p class="warn"><b>Уточнить.</b> на скриншоте не описан замес</p>
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="27">
+<div class="section-head">
+    <p class="section-kicker">Раздел IV</p>
+    <h2 class="section-title">Напитки и смузи</h2>
+    <p class="section-sub">4 рецепта</p>
+  </div>
+<article class="card" data-num="45">
+  <header class="card-head">
+    <span class="num">№ 45</span>
+    <h3 class="card-title">ОВОЩНОЙ витаминный сок (смузи)</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Томат — по вкусу</li><li>Огурец — по вкусу</li><li>Кабачок — по вкусу</li><li>Сельдерей — по вкусу</li><li>Морковь — по вкусу</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Пропустить овощи через соковыжималку или измельчить в блендере до однородности.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте только состав</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="48">
+  <header class="card-head">
+    <span class="num">№ 48</span>
+    <h3 class="card-title">ЗЕЛЁНЫЙ смузи с брокколи и шпинатом</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Вода — 400 мл</li><li>Брокколи — 3–4 соцветия</li><li>Яблоко — 1 шт</li><li>Банан — 1 шт</li><li>Шпинат — горсть</li><li>Семечки тыквенные — 2 ст. л</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Брокколи разобрать на соцветия, яблоко и банан нарезать.</li><li>Сложить все ингредиенты в блендер, залить водой и пробить до однородной консистенции.</li></ol>
+      <p class="warn"><b>Уточнить.</b> на скриншоте обрезан конец</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="52">
+  <header class="card-head">
+    <span class="num">№ 52</span>
+    <h3 class="card-title">СМУЗИ для очистки лимфы и поддержки гормонов</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Петрушка — пучок</li><li>Огурец — 1 шт</li><li>Семена льна — 2 ст. л</li><li>Клюква — горсть</li><li>Лимон — 2 дольки</li><li>Вода — ~50 мл (для регулировки густоты)</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Семена льна замочить на ночь.</li><li>Утром пробить их в блендере вместе с петрушкой, огурцом, клюквой, лимоном и водой до однородности.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="55">
+  <header class="card-head">
+    <span class="num">№ 55</span>
+    <h3 class="card-title">ДЕТОКС-СОК с морковью и апельсином</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Морковь — 40%</li><li>Огурец — 30%</li><li>Апельсин — 25%</li><li>Кинза — 5% (небольшой пучок)</li><li>Куркума — щепотка</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Пропустить морковь, огурец, очищенный апельсин и кинзу через соковыжималку (или взбить в блендере с водой и процедить), добавить щепотку куркумы и перемешать.</li></ol>
+      <p class="tip"><b>Совет.</b> Пить сразу после приготовления по 200–300 мл 1–2 раза в день</p>
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="28">
+<div class="section-head">
+    <p class="section-kicker">Раздел V</p>
+    <h2 class="section-title">Соусы, пасты и заготовки</h2>
+    <p class="section-sub">6 рецептов</p>
+  </div>
+<article class="card" data-num="10">
+  <header class="card-head">
+    <span class="num">№ 10</span>
+    <h3 class="card-title">ФЕРМЕНТИРОВАННЫЕ овощи</h3>
+    <span class="meta">4–5 дней на ферментацию</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Овощи (морковь, белокочанная капуста, цветная капуста, свёкла, корень сельдерея) — 700 г</li><li>Вода комнатной температуры (фильтрованная) — 700 мл</li><li>Соль — 1,5 ч. л</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Овощи крупно нарезать, не мельчить.</li><li>Растворить соль в воде.</li><li>Сложить овощи в банку и залить рассолом так, чтобы он полностью их покрывал.</li><li>Оставить при комнатной температуре на 2–3 дня. Ежедневно протыкать овощи палочкой до дна, чтобы выпустить газ.</li><li>Когда появится лёгкая кислинка, убрать банку в холодильник ещё на пару дней дозревать.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="29">
+  <header class="card-head">
+    <span class="num">№ 29</span>
+    <h3 class="card-title">ГРУШЕВЫЙ конфитюр с имбирём и лимоном</h3>
+    <span class="meta">~1 час 15 минут</span>
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Спелые плотные груши — 1,5 кг</li><li>Сахар — 700 г</li><li>Лимон — 1 крупный</li><li>Свежий имбирь — 25–30 г</li><li>Ванильный сахар — 10 г</li><li>Вода — 80 мл</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Груши вымыть, очистить от сердцевины и нарезать небольшими кубиками (кожицу у нежных груш можно оставить).</li><li>С лимона снять цедру мелкой тёркой и выжать сок. Имбирь очистить и натереть на самой мелкой тёрке.</li><li>Сложить груши в кастрюлю с толстым дном, добавить лимонный сок, воду и сахар. Оставить на 30–40 минут, чтобы груши пустили сок.</li><li>Поставить на небольшой огонь, довести до кипения и варить 15 минут, периодически снимая пенку.</li><li>Добавить имбирь, лимонную цедру и ванильный сахар. Примерно треть груш слегка размять или пробить блендером для густоты.</li><li>Варить ещё 15–20 минут, регулярно помешивая, затем разлить по банкам.</li></ol>
+      
+    </div>
+  </div>
+</article>
+<article class="card" data-num="37">
+  <header class="card-head">
+    <span class="num">№ 37</span>
+    <h3 class="card-title">МЕДОВАЯ паста с куркумой и имбирём («золотая паста»)</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Натуральный мёд — 200 г</li><li>Куркума — 2 ч. л</li><li>Корица — 1 ч. л</li><li>Сухой имбирь — 0,5 ч. л</li><li>Кокосовое масло (или масло гхи / оливковое) — 1 ст. л</li><li>Чёрный перец — 1 щепотка</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Тщательно смешать мёд, куркуму, корицу, сухой имбирь, чёрный перец и масло до однородной пасты. Переложить в чистую баночку.</li></ol>
+      <p class="tip"><b>Совет.</b> Употреблять по 1 ч. л. утром натощак либо добавлять в кашу или к сырникам</p>
+    </div>
+  </div>
+</article>
+</section>
+<section class="sheet" data-page="29">
+<article class="card" data-num="44">
+  <header class="card-head">
+    <span class="num">№ 44</span>
+    <h3 class="card-title">МАРИНОВАННЫЕ кабачки быстрого приготовления (без варки / на зиму)</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Кабачки — 1 кг</li><li>Перец болгарский — 300 г</li><li>Морковь — 300 г</li><li>Чеснок — 2 зубчика</li><li>Масло растительное — 40 г</li><li>Уксус 9% — 40 г</li><li>Сахар — 2 ст. л</li><li>Соль — 1 ст. л</li><li>Паприка — 2 ч. л</li><li>Чёрный молотый перец — 1 ч. л</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Нарезать кабачки, болгарский перец и морковь (тонкой соломкой или слайсами), измельчить чеснок.</li><li>Добавить соль, сахар, специи, растительное масло и уксус, хорошо перемешать.</li><li>Оставить мариноваться на 1 час, затем переложить в банку и залить выделившимся соком.</li></ol>
+      <p class="tip"><b>Совет.</b> Если планируете закатывать на зиму: протушить овощи 15 минут после закипания и разложить по стерилизованным банкам</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="46">
+  <header class="card-head">
+    <span class="num">№ 46</span>
+    <h3 class="card-title">ДОМАШНИЙ разрыхлитель для теста</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Пищевая сода — 1 ч. л</li><li>Лимонная кислота — 1 ч. л</li><li>Любой крахмал (кукурузный или картофельный) — 3 ч. л</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Тщательно смешать все сухие ингредиенты в чистой сухой баночке.</li></ol>
+      <p class="tip"><b>Совет.</b> Пропорция строго 1 : 1 : 3. Хранить в плотно закрытой таре</p>
+    </div>
+  </div>
+</article>
+<article class="card" data-num="61">
+  <header class="card-head">
+    <span class="num">№ 61</span>
+    <h3 class="card-title">ТЫКВЕННЫЙ крем-паста с курагой и кокосовыми сливками</h3>
+    
+  </header>
+  <div class="card-body">
+    <div class="col-ing">
+      <p class="col-head">Ингредиенты</p>
+      <ul class="ing-list"><li>Тыква — 400 г</li><li>Курага — 90 г</li><li>Кокосовые сливки — 50 г</li><li>Лимонный сок — 2–3 ст. л. (по вкусу)</li></ul>
+    </div>
+    <div class="col-steps">
+      <p class="col-head">Приготовление</p>
+      <ol class="steps"><li>Тыкву нарезать на мелкие кусочки и запечь (или отварить в небольшом количестве воды) до мягкости.</li><li>Курагу промыть и залить тёплой водой на 20 минут.</li><li>Соединить запечённую тыкву, курагу и кокосовые сливки, пробить погружным блендером до однородной кремовой консистенции. В конце вмешать лимонный сок.</li><li>Переложить в баночки и хранить в холодильнике.</li></ol>
+      <p class="tip"><b>Совет.</b> Можно использовать как намазку на хлеб, соус к каше, сырникам и блинам или как десертный крем</p>
+    </div>
+  </div>
+</article>
+</section>
+</body>
+</html>

@@ -1,0 +1,154 @@
+{
+  "source": {
+    "md": {
+      "path": "C:\\Users\\user\\Desktop\\Excel\\book\\recepty.md",
+      "recipes": 65
+    },
+    "docx": {
+      "path": "РЕЦЕПТ 1.docx → recipes_clean.json",
+      "recipes": 8
+    },
+    "total": 73
+  },
+  "categories": [
+    {
+      "title": "Первые блюда",
+      "count": 1
+    },
+    {
+      "title": "Вторые блюда и закуски",
+      "count": 16
+    },
+    {
+      "title": "Десерты и выпечка",
+      "count": 46
+    },
+    {
+      "title": "Напитки и смузи",
+      "count": 4
+    },
+    {
+      "title": "Соусы, пасты и заготовки",
+      "count": 6
+    }
+  ],
+  "files": {
+    "html": "C:\\Users\\user\\Desktop\\Excel\\book\\recipe-book.html",
+    "pdf": "C:\\Users\\user\\Desktop\\Excel\\book\\РЕЦЕПТЫ-КНИГА.pdf"
+  },
+  "layout": {
+    "pageSize": "A4, поля 15 мм",
+    "cardGapMm": 4,
+    "sheets": 29,
+    "maxCardMm": 174.9,
+    "minCardMm": 40.7,
+    "cardsTallerThanPage": 0,
+    "sheetsOverflowing": 0,
+    "sheetFillMm": [
+      125.3,
+      201.4,
+      261.3,
+      168.5,
+      197.6,
+      231.5,
+      261.2,
+      95.4,
+      213.9,
+      212.4,
+      168.3,
+      227.1,
+      259.7,
+      194.3,
+      233.5,
+      200.8,
+      234.4,
+      129.6,
+      240.2,
+      230.3,
+      255.6,
+      226.4,
+      172.2,
+      224.4,
+      241.3,
+      123.9,
+      231.9,
+      257,
+      201.1
+    ],
+    "cardsPerSheet": [
+      1,
+      2,
+      3,
+      2,
+      2,
+      3,
+      3,
+      1,
+      2,
+      3,
+      2,
+      2,
+      3,
+      2,
+      3,
+      3,
+      3,
+      2,
+      2,
+      3,
+      3,
+      3,
+      2,
+      3,
+      3,
+      2,
+      4,
+      3,
+      3
+    ],
+    "fontsPt": {
+      "ingredient": {
+        "min": 11,
+        "max": 11
+      },
+      "step": {
+        "min": 11.5,
+        "max": 11.5
+      },
+      "cardTitle": {
+        "min": 14,
+        "max": 14
+      },
+      "sectionTitle": {
+        "min": 16,
+        "max": 16
+      },
+      "note": {
+        "min": 10,
+        "max": 10
+      }
+    }
+  },
+  "tallestCards": [
+    {
+      "index": 25,
+      "mm": 174.9
+    },
+    {
+      "index": 43,
+      "mm": 146.4
+    },
+    {
+      "index": 5,
+      "mm": 130.8
+    },
+    {
+      "index": 31,
+      "mm": 118
+    },
+    {
+      "index": 47,
+      "mm": 116.6
+    }
+  ]
+}
