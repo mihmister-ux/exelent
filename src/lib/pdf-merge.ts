@@ -147,6 +147,11 @@ export function mergeWrappedRows(entries: PdfRowEntry[]): unknown[][] {
     const previous = merged[merged.length - 1];
     if (previous !== undefined && isAdjacent(previous, entry, gap) && isContinuation(traitsOf(entry.row, valuable))) {
       mergeInto(previous.row, entry.row);
+      // Строка-цель теперь заканчивается на этой визуальной строке: следующая
+      // строка длинного названия (3+ переноса) должна сравниваться с ней, а не
+      // с первой строкой позиции — иначе 3-я строка уже не проходит порог шага
+      // и остаётся в журнале отдельным товаром без цены и количества.
+      previous.y = entry.y;
       continue;
     }
     merged.push({ row: [...entry.row], y: entry.y });
